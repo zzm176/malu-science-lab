@@ -1,0 +1,36 @@
+{
+  "name": "malu-science-lab",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  "assets": {
+    "directory": "./dist/public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/",
+      "/index.html",
+      "/login",
+      "/logout",
+      "/account",
+      "/users",
+      "/api/*",
+      "/healthz"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "malu-science-lab",
+      "database_id": "cf142f16-15a1-4ffb-aa90-3d2349ed7139",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": {
+    "enabled": false
+  },
+  "account_id": "c15ffaa4b035f462a8fc1ece34e7e89e",
+  "preview_urls": false
+}

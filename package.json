@@ -1,0 +1,14 @@
+{
+  "name": "malu-science-lab-source-backup",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "setup": "npm ci --prefix science-lab && node scripts/link-dependencies.mjs",
+    "build": "npm --prefix cloudflare-lab run build:pages",
+    "typecheck": "npm --prefix cloudflare-lab run typecheck",
+    "test": "npm --prefix cloudflare-lab run test:pages",
+    "deploy:pages": "npm --prefix cloudflare-lab run deploy:pages"
+  }
+}

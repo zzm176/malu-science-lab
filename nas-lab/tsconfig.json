@@ -1,0 +1,1 @@
+{"extends":"../science-lab/tsconfig.json","compilerOptions":{"baseUrl":".","paths":{"@/*":["../science-lab/*"]},"incremental":false},"include":["src/**/*.ts","src/**/*.tsx","../science-lab/next-env.d.ts"],"exclude":["node_modules","dist","outputs",".data","runtime"]}

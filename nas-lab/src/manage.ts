@@ -1,0 +1,12 @@
+import { randomBytes } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { db,dataDir,hashPassword,transaction } from './db';
+if(process.argv[2]!=='reset-admin')throw Error('Supported command: reset-admin');
+const user=db.prepare("SELECT id,username FROM users WHERE role='admin' ORDER BY username LIMIT 1").get() as any;
+if(!user)throw Error('Admin not found');
+const password=randomBytes(18).toString('base64url');
+transaction(()=>{db.prepare('UPDATE users SET password=?,must_change=1,active=1 WHERE id=?').run(hashPassword(password),user.id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(user.id);});
+writeFileSync(resolve(dataDir,'首次登录信息.txt'),`实验室使用登记\n管理账号：${user.username}\n临时密码：${password}\n首次登录必须修改密码。修改成功后此文件会自动删除。\n`,{mode:0o600});
+db.close();
+console.log('管理员密码已重置。临时登录信息仅写入 /data/首次登录信息.txt，请在NAS文件管理器中查看。');

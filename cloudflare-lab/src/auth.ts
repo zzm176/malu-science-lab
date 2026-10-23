@@ -1,0 +1,13 @@
+import { randomBytes,createHash,scrypt,timingSafeEqual } from 'node:crypto';
+export type User={id:string;username:string;name:string;password:string;role:'admin'|'teacher';must_change:number;active:number;csrf?:string};
+export const tokenHash=(token:string)=>createHash('sha256').update(token).digest('hex');
+const derive=(password:string,salt:string)=>new Promise<Buffer>((resolve,reject)=>scrypt(password,salt,64,(error,key)=>error?reject(error):resolve(key)));
+export async function hashPassword(password:string){const salt=randomBytes(16).toString('hex');return salt+':'+(await derive(password,salt)).toString('hex');}
+export async function validPassword(user:User|null|undefined,password:string){const [salt,hash]=(user?.password||'00000000000000000000000000000000:'+('0'.repeat(128))).split(':');const value=await derive(password,salt);const expected=Buffer.from(hash,'hex');return !!user&&expected.length===value.length&&timingSafeEqual(expected,value);}
+export const cookieToken=(req:Request)=>req.headers.get('Cookie')?.match(/(?:^|;\s*)lab_session=([a-zA-Z0-9_-]+)/)?.[1]||'';
+export function sessionCookie(req:Request,token:string,maxAge=43200){return `lab_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${new URL(req.url).protocol==='https:'?'; Secure':''}`;}
+export async function currentUser(db:D1Database,req:Request):Promise<User|null>{const token=cookieToken(req);if(!token)return null;return db.prepare('SELECT users.*,sessions.csrf FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token=? AND sessions.expires>? AND users.active=1').bind(tokenHash(token),Date.now()).first<User>();}
+export async function createSession(db:D1Database,req:Request,u:User){const token=randomBytes(32).toString('base64url');await db.batch([db.prepare('DELETE FROM sessions WHERE expires<?').bind(Date.now()),db.prepare('INSERT INTO sessions VALUES(?,?,?,?)').bind(tokenHash(token),u.id,randomBytes(24).toString('base64url'),Date.now()+43200000)]);return sessionCookie(req,token);}
+export const sameOrigin=(req:Request)=>req.headers.get('Origin')===new URL(req.url).origin;
+export const csrfValid=(req:Request,u:User,value:unknown)=>sameOrigin(req)&&typeof value==='string'&&value===u.csrf;
+export async function loginAllowed(db:D1Database,req:Request){const ip=tokenHash(req.headers.get('CF-Connecting-IP')||'local');const window=Math.floor(Date.now()/900000);const row=await db.prepare('INSERT INTO login_attempts(ip,window,count) VALUES(?,?,1) ON CONFLICT(ip) DO UPDATE SET window=excluded.window,count=CASE WHEN login_attempts.window=excluded.window THEN login_attempts.count+1 ELSE 1 END RETURNING count').bind(ip,window).first<{count:number}>();return !!row&&row.count<=20;}

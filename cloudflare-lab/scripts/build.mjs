@@ -1,0 +1,12 @@
+import {createRequire} from 'node:module';
+import{readFile,writeFile,mkdir,copyFile}from'node:fs/promises';
+import{resolve}from'node:path';
+const root=resolve(import.meta.dirname,'..'),shared=resolve(root,'../science-lab');
+const require=createRequire(resolve(shared,'package.json')),{build}=require('esbuild');
+await mkdir(resolve(root,'dist/public'),{recursive:true});
+const adapt={name:'cloudflare-client',setup(api){api.onLoad({filter:/simple\.css$/},async({path})=>{const result=await require('postcss')([require('@tailwindcss/postcss')({base:shared,optimize:true})]).process(await readFile(path,'utf8'),{from:path});return{contents:result.css,loader:'css'};});api.onLoad({filter:/simple-lab\.tsx$/},async({path})=>{let contents=await readFile(path,'utf8');for(const[from,to]of[['/signin-with-chatgpt?return_to=%2F','/login'],['/signout-with-chatgpt?return_to=%2F','/logout'],['此网站目前为私密访问，需要获得访问权限。','请使用管理员分配的教师账号登录。'],['登记已保存到云端。','登记已保存。'],['<LogOut size={13}/>退出登录','账号与密码</a><a href="/logout"><LogOut size={13}/>退出登录']])contents=contents.replaceAll(from,to);contents=contents.replace('<a href="/logout" target="_top">账号与密码','<a href="/account" target="_top">账号与密码');return{contents,loader:'tsx'};});}};
+await build({entryPoints:[resolve(root,'src/client.tsx')],outfile:resolve(root,'dist/public/app.js'),bundle:true,minify:true,format:'esm',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},alias:{'@':shared,react:resolve(shared,'node_modules/react'),'react-dom':resolve(shared,'node_modules/react-dom')},plugins:[adapt]});
+await copyFile(resolve(root,'../nas-lab/src/account.css'),resolve(root,'dist/public/account.css'));
+await copyFile(resolve(shared,'public/favicon.svg'),resolve(root,'dist/public/favicon.svg'));
+await writeFile(resolve(root,'dist/public/index.html'),'<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#315e4a"><title>实验室使用登记</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/app.css"></head><body><div id="root"></div><script type="module" src="/app.js"></script></body></html>');
+console.log('Cloudflare frontend built; NAS and original source untouched.');

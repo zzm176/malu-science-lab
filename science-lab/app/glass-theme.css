@@ -1,0 +1,63 @@
+/* Keep the original sage palette and layout; add translucent surfaces only. */
+body {
+  background-color: #f5f7f3;
+  background-image:
+    radial-gradient(ellipse at 8% 0%, #cbdcc58a, transparent 48%),
+    radial-gradient(ellipse at 96% 18%, #e3e6cc80, transparent 42%),
+    radial-gradient(ellipse at 55% 95%, #d4e4d680, transparent 46%);
+  background-attachment: fixed;
+}
+
+.site-header {
+  background: #ffffffb8;
+  border-bottom-color: #ffffffd9;
+  -webkit-backdrop-filter: blur(20px) saturate(115%);
+  backdrop-filter: blur(20px) saturate(115%);
+  box-shadow: 0 2px 18px #344b2d07;
+}
+.brand-icon {box-shadow: inset 0 1px 0 #ffffff30, 0 3px 9px #315e4a12;}
+.main-nav {background: #f3f7edb3; border-color: #ffffffdf; box-shadow: inset 0 1px 0 #fff;}
+.main-nav>button.active {background: #fffffff0; box-shadow: 0 2px 8px #344a2910, inset 0 1px 0 #fff;}
+
+.card, .login {
+  background: #ffffffbd;
+  border-color: #fffffff0;
+  -webkit-backdrop-filter: blur(16px) saturate(110%);
+  backdrop-filter: blur(16px) saturate(110%);
+  box-shadow: 0 8px 28px #34542c0a, inset 0 1px 0 #ffffffef;
+}
+.teaching-content {background: #f7faf3dc; border-color: #dde7d4; box-shadow: inset 0 1px 0 #ffffffdb;}
+.experiment-results {background: #fbfcf8e0; border-color: #dce7d5; box-shadow: inset 0 1px 0 #ffffffdb;}
+.course-meta {background: #f6f9f2d9;}
+.course-date th {background: #f2f6eddf;}
+.export-files {background: #ffffff60;}
+.course-detail-actions {background: #ffffffed;}
+
+/* More opaque fields and menus keep text and validation messages sharp. */
+input, select, textarea, .lab-select {background-color: #fffffff0; box-shadow: inset 0 1px 2px #28432e04;}
+.lab-select>span:first-child {display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+.button.primary {box-shadow: 0 3px 10px #315e4a16, inset 0 1px 0 #ffffff22;}
+.button.secondary {background: #ffffffd9;}
+.lab-select-menu, .modal, .toast {
+  background: #fffffff2;
+  border-color: #ffffffef;
+  -webkit-backdrop-filter: blur(18px) saturate(110%);
+  backdrop-filter: blur(18px) saturate(110%);
+  box-shadow: 0 10px 30px #23422b1c, inset 0 1px 0 #fff;
+}
+.modal::backdrop {background: #244b3440;}
+.fields label>span, .field-label, .courses-card .fields label>span,
+.teaching-content>label>span, .experiment-results>label>span {color: #687e5d;}
+.page-title p, .field-note, .teaching-content>p, .experiment-results>p,
+.courses-entry p, .export-file p, .export-file small, .export-note {color: #7c8d72;}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .site-header, .card, .login, .lab-select-menu, .modal, .toast {background: #fff;}
+}
+@media(prefers-reduced-transparency:reduce) {
+  .site-header, .card, .login, .lab-select-menu, .modal, .toast {
+    background: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

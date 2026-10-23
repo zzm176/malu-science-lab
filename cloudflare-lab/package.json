@@ -1,0 +1,16 @@
+{
+  "name": "malu-science-lab-cloudflare",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node ../science-lab/node_modules/wrangler/bin/wrangler.js dev",
+    "deploy": "node ../science-lab/node_modules/wrangler/bin/wrangler.js deploy",
+    "typecheck": "node ../science-lab/node_modules/typescript/bin/tsc --noEmit",
+    "test": "node tests/run.mjs",
+    "build:pages": "node scripts/build.mjs && node scripts/build-pages.mjs",
+    "test:pages": "LAB_TEST_PAGES=1 node tests/run.mjs",
+    "deploy:pages": "node ../science-lab/node_modules/wrangler/bin/wrangler.js pages deploy --cwd pages --project-name malu-science-lab --branch main"
+  }
+}

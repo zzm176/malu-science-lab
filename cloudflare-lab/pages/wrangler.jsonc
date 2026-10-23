@@ -1,0 +1,16 @@
+{
+  "name": "malu-science-lab",
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "pages_build_output_dir": "../dist/pages",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "malu-science-lab",
+      "database_id": "cf142f16-15a1-4ffb-aa90-3d2349ed7139",
+      "migrations_dir": "../migrations"
+    }
+  ]
+}

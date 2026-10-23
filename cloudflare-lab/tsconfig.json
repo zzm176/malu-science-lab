@@ -1,0 +1,24 @@
+{
+  "extends": "../science-lab/tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": [
+        "../science-lab/*"
+      ]
+    },
+    "types": [
+      "../science-lab/node_modules/@cloudflare/workers-types",
+      "node"
+    ],
+    "incremental": false
+  },
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "dist",
+    "outputs",
+    "node_modules"
+  ]
+}

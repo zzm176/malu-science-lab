@@ -8,7 +8,7 @@
     "setup": "npm ci --prefix science-lab && node scripts/link-dependencies.mjs",
     "build": "npm --prefix cloudflare-lab run build:pages",
     "typecheck": "npm --prefix cloudflare-lab run typecheck",
-    "test": "npm --prefix cloudflare-lab run test:pages",
+    "test": "node science-lab/scripts/test-export.mjs && npm --prefix cloudflare-lab run test:pages",
     "deploy:pages": "npm --prefix cloudflare-lab run deploy:pages"
   }
 }

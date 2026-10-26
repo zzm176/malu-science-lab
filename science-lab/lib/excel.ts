@@ -3,7 +3,7 @@ import { Buffer } from 'node:buffer';
 import { summaryTemplate,detailTemplate } from './excel-templates';
 import type { Lesson } from './lab';
 type Files=Map<string,Buffer>;
-type ExportLesson=Omit<Lesson,'period'|'returned'|'grade'>&{period:string;returned:string};
+type ExportLesson=Omit<Lesson,'period'|'returned'|'grade'|'experimentType'>&{period:string;returned:string;experimentType?:string};
 const crcTable=Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
 function crc(b:Buffer){let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return (c^0xffffffff)>>>0;}
 export function unzip(b:Buffer):Files{
@@ -59,7 +59,16 @@ export function summaryExcel(records:ExportLesson[],school:string){
   let sheet=cell(original,'A1',`${school}科学实验室使用登记表`);
   records.slice(start,start+31).forEach((r,i)=>{const row=i+3;const values:Record<string,string>={A:String(start+i+1),B:r.teacher,C:r.date,D:r.period,E:r.className,F:r.topic,G:r.materials,I:r.returned,J:r.damage,K:''};for(const [col,value] of Object.entries(values))sheet=cell(sheet,`${col}${row}`,value);});
   pages.push({name:`使用登记${pages.length+1}`,content:sheet});
- }return book(summaryTemplate,pages);
+ }
+ // Keep the school's original register intact; a matching sheet carries the
+ // new metadata without squeezing extra columns into the printed template.
+ for(let start=0;start<records.length;start+=31){
+  let sheet=cell(original,'A1',`${school}科学实验地点与类型登记表`);
+  for(const [address,value] of Object.entries({G2:'实验地点',I2:'实验类型',J2:'备注',K2:'签名'}))sheet=cell(sheet,address,value);
+  records.slice(start,start+31).forEach((r,i)=>{const row=i+3;const values:Record<string,string>={A:String(start+i+1),B:r.teacher,C:r.date,D:r.period,E:r.className,F:r.topic,G:r.room,I:r.experimentType||'未标注',J:'',K:''};for(const [col,value] of Object.entries(values))sheet=cell(sheet,`${col}${row}`,value);});
+  pages.push({name:`实验信息${Math.floor(start/31)+1}`,content:sheet});
+ }
+ return book(summaryTemplate,pages);
 }
 export function detailExcel(records:ExportLesson[],school:string){
  const original=base(detailTemplate);
@@ -74,7 +83,7 @@ export function detailExcel(records:ExportLesson[],school:string){
   let rows='',allMerges='';
   for(let page=0;page<pages;page++){
    const title=wrapLines(`${school}实验记录单${page?`（续页 ${page+1}）`:''}`,32).join('\n');
-   const teacher=wrapLines(r.teacher,14).join('\n'),topic=wrapLines(r.topic,54).join('\n'),className=wrapLines(r.className,11).join('\n');
+   const teacher=wrapLines(r.teacher,14).join('\n'),topic=wrapLines(`${r.topic}\n实验地点：${r.room}；实验类型：${r.experimentType||'未标注'}`,54).join('\n'),className=wrapLines(r.className,11).join('\n');
    const values:Record<string,string>={A1:title,B2:className,D2:teacher,F2:r.date,B3:topic,B5:columns[0].slice(page*14,(page+1)*14).join('\n'),C5:columns[1].slice(page*14,(page+1)*14).join('\n'),D5:columns[2].slice(page*14,(page+1)*14).join('\n'),E5:columns[3].slice(page*14,(page+1)*14).join('\n'),B11:columns[4].slice(page*5,(page+1)*5).join('\n')};
    let block=`<sheetData>${templateRows}</sheetData>`;
    for(const [address,value] of Object.entries(values))block=cell(block,address,value);

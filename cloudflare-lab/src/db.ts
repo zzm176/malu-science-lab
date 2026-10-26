@@ -1,6 +1,6 @@
 import { defaults,type Lesson } from '../../science-lab/lib/lab';
 export async function config(db:D1Database){const row=await db.prepare("SELECT value FROM settings WHERE key='config'").first<{value:string}>();const value=row?JSON.parse(row.value):structuredClone(defaults);if(value.school==='马路镇完小')value.school=defaults.school;return value as typeof defaults;}
-export function toLesson(row:any):Lesson|null{if(!row)return null;const {class_name,created_at,updated_at,...rest}=row;return {...rest,className:class_name,createdAt:created_at,updatedAt:updated_at,deleted:!!row.deleted};}
+export function toLesson(row:any):Lesson|null{if(!row)return null;const {class_name,created_at,updated_at,experiment_type,...rest}=row;return {...rest,experimentType:experiment_type||'',className:class_name,createdAt:created_at,updatedAt:updated_at,deleted:!!row.deleted};}
 export async function records(db:D1Database){return (await db.prepare('SELECT * FROM lessons WHERE deleted=0 ORDER BY date DESC,period DESC').all()).results.map(row=>toLesson(row)!);}
 export const statement=(db:D1Database,sql:string,...values:any[])=>db.prepare(sql).bind(...values);
 export async function mutate(db:D1Database,write:D1PreparedStatement,audit:D1PreparedStatement){try{await db.batch([write,db.prepare('INSERT INTO mutation_guard(ok) VALUES(changes())'),audit,db.prepare('DELETE FROM mutation_guard')]);}catch(error){if(/UNIQUE|CHECK|mutation_guard/.test(String(error)))throw Object.assign(new Error('记录或节次刚刚发生变化，请刷新后重试。'),{status:409});throw error;}}

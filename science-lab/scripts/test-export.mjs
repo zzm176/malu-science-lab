@@ -10,17 +10,21 @@ for(const name of ['excel-templates','excel']){
  await fs.writeFile(path.join(out,name+'.mjs'),js);
 }
 const {summaryExcel,detailExcel,exportBundle,unzip}=await import(path.join(out,'excel.mjs'));
-const record={id:'test',owner:'local',teacher:'测试教师',date:'2026-10-22',period:'第1节',className:'四年级1班',room:'科学实验室',topic:'=2+3 & <空气>',materials:'纸巾、水槽\n透明杯',knowledge:'空气占据空间',observations:'纸巾保持干燥\n数据：1、2、3',conclusion:'空气占据空间',feedback:'测试反馈',returned:'已全部归还',damage:'无',version:1,deleted:false,createdAt:'2026-10-22T00:00:00Z',updatedAt:'2026-10-22T00:00:00Z'};
+const record={id:'test',owner:'local',teacher:'测试教师',date:'2026-10-22',period:'第1节',className:'四年级1班',room:'教室',experimentType:'演示实验',topic:'=2+3 & <空气>',materials:'纸巾、水槽\n透明杯',knowledge:'空气占据空间',observations:'纸巾保持干燥\n数据：1、2、3',conclusion:'空气占据空间',feedback:'测试反馈',returned:'已全部归还',damage:'无',version:1,deleted:false,createdAt:'2026-10-22T00:00:00Z',updatedAt:'2026-10-22T00:00:00Z'};
 const rows=Array.from({length:33},(_,i)=>({...record,id:String(i),className:`四年级${i+1}班`}));
 const summary=summaryExcel(rows,'测试学校'),detail=detailExcel(rows.slice(0,2),'测试学校'),bundle=exportBundle(rows.slice(0,2),'测试学校');
 await fs.writeFile(path.join(out,'summary.xlsx'),summary);await fs.writeFile(path.join(out,'detail.xlsx'),detail);
-assert.equal([...unzip(summary).keys()].filter(k=>/^xl\/worksheets\/sheet\d+.xml$/.test(k)).length,2);
+assert.equal([...unzip(summary).keys()].filter(k=>/^xl\/worksheets\/sheet\d+.xml$/.test(k)).length,4);
+const metadata=unzip(summary).get('xl/worksheets/sheet3.xml').toString();
+assert.match(metadata,/实验地点/);assert.match(metadata,/实验类型/);assert.match(metadata,/演示实验/);assert.match(metadata,/教室/);
 const first=unzip(summary).get('xl/worksheets/sheet1.xml').toString();
 assert.match(first,/=2\+3 &amp; &lt;空气&gt;/);assert.match(first,/r="K3"[^>]*t="inlineStr"><is><t xml:space="preserve"><\/t>/);
 assert.match(unzip(summary).get('xl/worksheets/sheet2.xml').toString(),/<t xml:space="preserve">32<\/t>/);
 assert.equal((unzip(detail).get('xl/workbook.xml').toString().match(/name="_xlnm.Print_Area"/g)||[]).length,2);
 assert.deepEqual([...unzip(bundle).keys()],['实验室使用登记表.xlsx','实验记录单.xlsx']);
 const detailFiles=unzip(detail),sheet=detailFiles.get('xl/worksheets/sheet1.xml').toString();
+assert.match(sheet,/实验地点：教室；实验类型：演示实验/);
+assert.match(unzip(detailExcel([{...record,experimentType:''}],'测试学校')).get('xl/worksheets/sheet1.xml').toString(),/实验类型：未标注/);
 // Filling a self-closing blank cell must not consume its following label/cell.
 for(const address of ['A2','B2','C2','D2','E2','F2','A3','B3','A4','B4','C4','D4','E4','A11','B11'])assert.match(sheet,new RegExp(`<c r="${address}" `));
 assert.equal((sheet.match(/<c\b/g)||[]).length,84);

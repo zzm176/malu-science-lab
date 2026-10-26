@@ -15,6 +15,13 @@
       "when": 1792644680618,
       "tag": "0001_old_bug",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1792972800000,
+      "tag": "0002_experiment_type",
+      "breakpoints": true
     }
   ]
 }

@@ -9,8 +9,8 @@ const root=resolve(import.meta.dirname,'..');
 const data=await mkdtemp(resolve(tmpdir(),'lab-nas-test-'));
 let child;
 const base='http://127.0.0.1:18081';
-const migration=JSON.parse(await readFile(resolve(root,'outputs/cloud-migration.json'),'utf8'));
-async function start(){child=spawn(process.execPath,[resolve(root,'dist/server.mjs')],{cwd:root,env:{...process.env,PORT:'18081',HOST:'127.0.0.1',DATA_DIR:data,MIGRATION_FILE:resolve(root,'outputs/cloud-migration.json')},stdio:['ignore','pipe','pipe']});let ready=false;child.stdout.on('data',b=>{if(b.toString().includes('listening'))ready=true;});for(let n=0;n<80;n++){if(ready)return;if(child.exitCode!==null)throw Error('Test server failed to start');await new Promise(r=>setTimeout(r,100));}throw Error('Test server timeout');}
+const migration=JSON.parse(await readFile(resolve(root,'tests/fixtures/legacy-records.json'),'utf8'));
+async function start(){child=spawn(process.execPath,[resolve(root,'dist/server.mjs')],{cwd:root,env:{...process.env,PORT:'18081',HOST:'127.0.0.1',DATA_DIR:data,MIGRATION_FILE:resolve(root,'tests/fixtures/legacy-records.json')},stdio:['ignore','pipe','pipe']});let ready=false;child.stdout.on('data',b=>{if(b.toString().includes('listening'))ready=true;});for(let n=0;n<80;n++){if(ready)return;if(child.exitCode!==null)throw Error('Test server failed to start');await new Promise(r=>setTimeout(r,100));}throw Error('Test server timeout');}
 async function stop(){if(child&&child.exitCode===null){child.kill('SIGTERM');await once(child,'exit');}}
 const cookie=res=>res.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ');
 async function get(path,c=''){return fetch(base+path,{headers:{Cookie:c},redirect:'manual'});}
@@ -42,7 +42,7 @@ try{
  const tChange=await post('/account',{csrf:await csrf('/account',teacher),current_password:userData.password,new_password:newPassword,confirm_password:newPassword},teacher);teacher=cookie(tChange);assert.equal(tChange.status,303);
  assert.equal((await get('/users',teacher)).status,403);
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date());
- const record={teacher:lab.config.teachers[0],date:day,period:'第8节',grade:'四年级',className:'121班',room:lab.config.rooms[0],topic:'空气能占据空间吗',materials:'杯、水槽、纸巾',knowledge:'空气占据空间',observations:'纸巾未湿',conclusion:'空气占据空间',feedback:'学生完成探究',returned:'已全部归还',damage:'无'};
+ const record={teacher:lab.config.teachers[0],date:day,period:'第8节',grade:'四年级',className:'121班',room:lab.config.rooms[0],experimentType:'小组实验',topic:'空气能占据空间吗',materials:'杯、水槽、纸巾',knowledge:'空气占据空间',observations:'纸巾未湿',conclusion:'空气占据空间',feedback:'学生完成探究',returned:'已全部归还',damage:'无'};
  for(const field of ['observations','feedback'])for(const value of ['',undefined,' \n\t ','字'.repeat(2401)])assert.equal((await post('/api/records',{...record,[field]:value},teacher,true)).status,400);
  assert.equal((await post('/api/records',{...record,className:'108班'},teacher,true)).status,400);
  assert.equal((await post('/api/records',record,teacher,true,'https://other.invalid')).status,403);

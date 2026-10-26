@@ -31,7 +31,9 @@ try{
  const tChange=await post('/account',{csrf:await csrf('/account',teacher),current_password:userData.password,new_password:newPassword,confirm_password:newPassword},teacher);teacher=cookie(tChange);assert.equal(tChange.status,303);
  assert.equal((await get('/users',teacher)).status,403);
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date());
- const record={teacher:lab.config.teachers[0],date:day,period:'第8节',grade:'四年级',className:'121班',room:lab.config.rooms[0],topic:'空气能占据空间吗',materials:'杯、水槽、纸巾',knowledge:'空气占据空间',observations:'纸巾未湿',conclusion:'空气占据空间',feedback:'学生完成探究',returned:'已全部归还',damage:'无'};
+ const record={teacher:lab.config.teachers[0],date:day,period:'第8节',grade:'四年级',className:'121班',room:lab.config.rooms[0],experimentType:'小组实验',topic:'空气能占据空间吗',materials:'杯、水槽、纸巾',knowledge:'空气占据空间',observations:'纸巾未湿',conclusion:'空气占据空间',feedback:'学生完成探究',returned:'已全部归还',damage:'无'};
+ for(const experimentType of [undefined,'','其他实验'])assert.equal((await post('/api/records',{...record,experimentType},teacher,true)).status,400);
+ assert.equal((await post('/api/records',{...record,room:'操场'},teacher,true)).status,400);
  for(const field of ['observations','feedback'])for(const value of ['',undefined,' \n\t ','字'.repeat(2401)])assert.equal((await post('/api/records',{...record,[field]:value},teacher,true)).status,400);
  assert.equal((await post('/api/records',{...record,className:'108班'},teacher,true)).status,400);
  assert.equal((await post('/api/records',record,teacher,true,'https://other.invalid')).status,403);
@@ -39,7 +41,19 @@ try{
  let createdResponse=await post('/api/records',record,teacher,true);assert.equal(createdResponse.status,200);
  let created=(await createdResponse.json()).record;
  assert.equal((await post('/api/records',record,admin,true)).status,409);
- const updated=await post('/api/records',{...created,feedback:'更新后的课堂反馈'},teacher,true);assert.equal(updated.status,200);const current=(await updated.json()).record;
+ assert.equal(created.experimentType,'小组实验');
+ const updated=await post('/api/records',{...created,room:'教室',experimentType:'演示实验',feedback:'更新后的课堂反馈'},teacher,true);assert.equal(updated.status,200);const current=(await updated.json()).record;
+ assert.equal(current.room,'教室');assert.equal(current.experimentType,'演示实验');
+ const refreshed=await(await get('/api/lab',teacher)).json();assert.equal(refreshed.records.find(r=>r.id===current.id).experimentType,'演示实验');
+ const extra=[];
+ async function saveExtra(fields){const response=await post('/api/records',{...record,...fields},admin,true);assert.equal(response.status,200);const item=(await response.json()).record;extra.push(item);return item;}
+ await saveExtra({teacher:lab.config.teachers[1],className:'122班'});
+ assert.equal((await post('/api/records',{...record,teacher:lab.config.teachers[2],className:'123班'},admin,true)).status,409,'same physical lab remains occupied');
+ assert.equal((await post('/api/records',{...record,teacher:lab.config.teachers[1],className:'123班',room:'教室'},admin,true)).status,409,'teacher conflicts across classroom and lab');
+ await saveExtra({teacher:lab.config.teachers[2],className:'123班',room:'教室'});
+ await saveExtra({teacher:lab.config.teachers[3],className:'124班',room:'教室'});
+ assert.equal((await post('/api/records',{...record,teacher:lab.config.teachers[4],className:'124班',room:'教室'},admin,true)).status,409,'same class remains unavailable');
+ for(const item of extra)assert.equal((await post('/api/records',{id:item.id,version:item.version},admin,true,base,'DELETE')).status,200);
  assert.equal((await post('/api/records',{...created,feedback:'过期修改'},teacher,true)).status,409);
  assert.equal((await post('/api/records',{...current,feedback:' '},teacher,true)).status,400);
  const adminOwned=await post('/api/records',{...record,date:'2026-01-01'},admin,true);assert.equal(adminOwned.status,200);const protectedRecord=(await adminOwned.json()).record;

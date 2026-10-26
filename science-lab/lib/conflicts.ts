@@ -2,7 +2,7 @@ export type Slot={id?:string;date:string;period:string;teacher:string;className:
 export function conflictReasons(form:Slot,record:Slot):string[]{
  if(record.deleted||form.date!==record.date||form.period!==record.period)return [];
  const reasons:string[]=[];
- if(form.room&&form.room===record.room)reasons.push('实验室已占用');
+ if(form.room&&form.room!=='教室'&&form.room===record.room)reasons.push('实验室已占用');
  if(form.teacher&&form.teacher===record.teacher)reasons.push('教师节次冲突');
  if(form.className&&form.className===record.className)reasons.push('班级节次冲突');
  return reasons;

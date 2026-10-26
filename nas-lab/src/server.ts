@@ -28,10 +28,10 @@ const settingsInput=z.object({school:z.string().trim().min(1).max(60),teachers:z
 function audit(id:string,u:User,action:string,snapshot:any){db.prepare('INSERT INTO audit VALUES(?,?,?,?,?,?)').run(randomUUID(),id,u.id,action,new Date().toISOString(),JSON.stringify(snapshot));}
 function saveRecord(u:User,raw:unknown){
  const parsed=recordInput.safeParse(raw);
- if(!parsed.success){const fields:Record<string,string>={observations:'实验现象与数据记录',feedback:'实验效果与学习反馈'};const issues=parsed.error.issues.filter(i=>fields[String(i.path[0])]);throw new HttpError(400,issues.length?issues.map(i=>i.code==='too_big'?`${fields[String(i.path[0])]}不能超过2400字。`:`请填写${fields[String(i.path[0])]}。`).join(''):'请完整填写日期、教师、节次、班级和课题，并检查文字长度。');}
+ if(!parsed.success){const fields:Record<string,string>={observations:'实验现象与数据记录',feedback:'实验效果与学习反馈',experimentType:'实验类型'};const issues=parsed.error.issues.filter(i=>fields[String(i.path[0])]);throw new HttpError(400,issues.length?issues.map(i=>i.code==='too_big'?`${fields[String(i.path[0])]}不能超过2400字。`:`请填写${fields[String(i.path[0])]}。`).join(''):'请完整填写日期、教师、节次、班级和课题，并检查文字长度。');}
  const {id:existingId,version,...data}=parsed.data;
  if(data.date>today())throw new HttpError(400,'请在实际完成上课后登记，上课日期不能晚于今天。');
- const c=config();if(!c.teachers.includes(data.teacher)||!c.rooms.includes(data.room))throw new HttpError(400,'教师或实验室已变更，请刷新后重新选择。');
+ const c=config();if(!c.teachers.includes(data.teacher)||(data.room!=='教室'&&!c.rooms.includes(data.room)))throw new HttpError(400,'教师或实验室已变更，请刷新后重新选择。');
  return transaction(()=>{
   const id=existingId||randomUUID();const old=existingId?toLesson(db.prepare('SELECT * FROM lessons WHERE id=?').get(id)):null;
   if(existingId&&(!old||old.deleted))throw new HttpError(404,'记录已不存在，请刷新。');
@@ -39,11 +39,11 @@ function saveRecord(u:User,raw:unknown){
   if(old&&old.version!==version)throw new HttpError(409,'记录已被其他人修改。请刷新后重新编辑，避免覆盖。');
   const legacy=old&&!old.grade&&!data.grade&&old.className===data.className&&old.topic===data.topic;
   if(!legacy&&!validSelection(data.grade,data.className,data.topic))throw new HttpError(400,'请选择对应年级的班级和课本课题。');
-  const conflict=toLesson(db.prepare('SELECT * FROM lessons WHERE deleted=0 AND date=? AND period=? AND id<>? AND (room=? OR teacher=? OR class_name=?) LIMIT 1').get(data.date,data.period,id,data.room,data.teacher,data.className));
+  const conflict=toLesson(db.prepare('SELECT * FROM lessons WHERE deleted=0 AND date=? AND period=? AND id<>? AND ((room=? AND room<>?) OR teacher=? OR class_name=?) LIMIT 1').get(data.date,data.period,id,data.room,'教室',data.teacher,data.className));
   if(conflict)throw new HttpError(409,conflictMessage(data,conflict));
   const now=new Date().toISOString();const record={...data,id,owner:old?.owner||u.id,version:(old?.version||0)+1,deleted:false,createdAt:old?.createdAt||now,updatedAt:now};
-  if(old){db.prepare('UPDATE lessons SET teacher=?,date=?,period=?,class_name=?,grade=?,room=?,topic=?,materials=?,knowledge=?,observations=?,conclusion=?,feedback=?,returned=?,damage=?,version=?,updated_at=? WHERE id=? AND version=?').run(data.teacher,data.date,data.period,data.className,data.grade,data.room,data.topic,data.materials,data.knowledge,data.observations,data.conclusion,data.feedback,data.returned,data.damage,record.version,now,id,version!);}
-  else db.prepare('INSERT INTO lessons VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,u.id,data.teacher,data.date,data.period,data.className,data.grade,data.room,data.topic,data.materials,data.knowledge,data.observations,data.conclusion,data.feedback,data.returned,data.damage,1,0,now,now);
+  if(old){db.prepare('UPDATE lessons SET teacher=?,date=?,period=?,class_name=?,grade=?,room=?,topic=?,materials=?,knowledge=?,observations=?,conclusion=?,feedback=?,returned=?,damage=?,experiment_type=?,version=?,updated_at=? WHERE id=? AND version=?').run(data.teacher,data.date,data.period,data.className,data.grade,data.room,data.topic,data.materials,data.knowledge,data.observations,data.conclusion,data.feedback,data.returned,data.damage,data.experimentType,record.version,now,id,version!);}
+  else db.prepare('INSERT INTO lessons(id,owner,teacher,date,period,class_name,grade,room,topic,materials,knowledge,observations,conclusion,feedback,returned,damage,version,deleted,created_at,updated_at,experiment_type) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,u.id,data.teacher,data.date,data.period,data.className,data.grade,data.room,data.topic,data.materials,data.knowledge,data.observations,data.conclusion,data.feedback,data.returned,data.damage,1,0,now,now,data.experimentType);
   audit(id,u,old?'修改':'新建',old||record);return record;
  });
 }

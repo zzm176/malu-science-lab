@@ -1,4 +1,4 @@
-import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
+import {mkdtemp,writeFile,readFile,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import {spawn} from 'node:child_process';
@@ -9,8 +9,9 @@ const env={...process.env,CLOUDFLARE_CF_FETCH_ENABLED:'false',WRANGLER_SEND_METR
 function run(args){return new Promise((done,reject)=>{const p=spawn(process.execPath,args,{cwd:root,env,stdio:['ignore','pipe','pipe']});let out='';p.stdout.on('data',b=>out+=b);p.stderr.on('data',b=>out+=b);p.on('error',reject);p.on('exit',code=>code===0?done(out):reject(Error(out)));});}
 let server;
 try{
+ console.log((await run([resolve(root,'tests/migration.mjs')])).trim());
  const salt='qa-only-not-production-salt';const hash=salt+':'+scryptSync('Temporary-Admin-QA-2026!',salt,64).toString('hex');
- const schema=await readFile(resolve(root,'migrations/0001_initial.sql'),'utf8');
+ const schema=(await Promise.all((await readdir(resolve(root,'migrations'))).filter(f=>f.endsWith('.sql')).sort().map(f=>readFile(resolve(root,'migrations',f),'utf8')))).join('\n');
  const seed=resolve(temp,'seed.sql');await writeFile(seed,schema+`\nINSERT INTO users(id,username,name,password,role,must_change) VALUES('${randomUUID()}','admin','管理员','${hash}','admin',1);`,{mode:0o600});
  await run([wrangler,'d1','execute','malu-science-lab','--local','--config',config,'--persist-to',resolve(temp,'state'),'--file',seed]);
  let output='';server=spawn(process.execPath,[wrangler,...(pages?['pages','dev',resolve(root,'dist/pages')]:['dev','--local','--config',config]),'--persist-to',resolve(temp,'state'),'--ip','127.0.0.1','--port','18082','--inspector-port','0'],{cwd:pages?resolve(root,'pages'):root,env,stdio:['ignore','pipe','pipe']});

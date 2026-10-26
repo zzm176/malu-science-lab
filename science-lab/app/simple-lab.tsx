@@ -2,7 +2,7 @@
 import { useEffect,useRef,useState,type FormEvent,type ReactNode } from 'react';
 import SelectField from './select-field';
 import { FlaskConical,ClipboardPen,Download,Cloud,Check,ChevronRight,FileSpreadsheet,RefreshCw,X,Pencil,Trash2,AlertCircle,LogOut,CalendarDays } from 'lucide-react';
-import { defaults,periods,today,type Lesson,type LessonFields,type Settings } from '@/lib/lab';
+import { defaults,periods,experimentTypes,today,type Lesson,type LessonFields,type Settings } from '@/lib/lab';
 import { grades,curriculum,classOptions,inferGrade,validSelection,type Grade } from '@/lib/curriculum';
 import { selectTopic,fillMissingTeaching,getTeachingContent } from '@/lib/teaching-content';
 import { slotConflicts } from '@/lib/conflicts';
@@ -13,7 +13,7 @@ type Data={records:Lesson[];config:Settings;user:User};
 type Filters={grade:string;className:string;teacher:string;from:string;to:string};
 const emptyFilters:Filters={grade:'',className:'',teacher:'',from:'',to:''};
 function blankForm(config:Settings,teacher='',grade:Grade|''=''):LessonFields{
- return {teacher,date:today(),period:'第1节',grade,className:'',room:config.rooms[0],topic:'',materials:'',knowledge:'',observations:'',conclusion:'',feedback:'',returned:'已全部归还',damage:'无'};
+ return {teacher,date:today(),period:'第1节',grade,className:'',room:config.rooms[0],experimentType:'',topic:'',materials:'',knowledge:'',observations:'',conclusion:'',feedback:'',returned:'已全部归还',damage:'无'};
 }
 function Modal({title,children,onClose,className=''}:{title:string;children:ReactNode;onClose:()=>void;className?:string}){
  const ref=useRef<HTMLDialogElement>(null);
@@ -63,6 +63,7 @@ export default function SimpleLab(){
   const unchangedLegacy=editing&&!editing.grade&&!form.grade&&form.className===editing.className&&form.topic===editing.topic;
   if(!unchangedLegacy&&!validSelection(form.grade,form.className,form.topic)){setFormError('请选择年级，再选择对应的班级和实验课题。');return;}
   if(!form.damage.trim()){setFormError('请填写设备损耗情况，无损耗请填“无”。');return;}
+  if(!experimentTypes.includes(form.experimentType as typeof experimentTypes[number])){setFormError('请选择实验类型：演示实验或小组实验。');formRef.current?.querySelector<HTMLButtonElement>('[aria-label="实验类型"]')?.focus();return;}
   const missing=(['observations','feedback'] as const).find(key=>!form[key].trim());
   if(missing){setFormError('请补齐实验现象与数据记录、实验效果与学习反馈后再保存。');const field=formRef.current?.querySelector<HTMLTextAreaElement>(`[name="${missing}"]`);field?.focus();field?.scrollIntoView({behavior:'smooth',block:'center'});return;}
   if(activeConflicts.length){setFormError('当前节次与已有登记冲突，请先核对上方提示并调整日期或节次。');return;}
@@ -72,7 +73,7 @@ export default function SimpleLab(){
    resetForm();await refresh();notify(editing?'修改已保存。':'登记已保存到云端。');
   }catch(e){setFormError((e as Error).message);if((e as Error&{status?:number}).status===409)await refresh();}finally{setSaving(false);}
  }
- function edit(r:Lesson){if(dirty&&!confirm('当前有尚未提交的内容，确认放弃并编辑这条记录？'))return;setEditing(r);setForm(fillMissingTeaching(r));setFormError('');setAttemptedSave(false);setRestored(false);setDirty(false);switchView('register');setTimeout(()=>formRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),0);}
+ function edit(r:Lesson){if(dirty&&!confirm('当前有尚未提交的内容，确认放弃并编辑这条记录？'))return;setEditing(r);setForm(fillMissingTeaching<LessonFields>({...r,experimentType:r.experimentType||''}));setFormError('');setAttemptedSave(false);setRestored(false);setDirty(false);switchView('register');setTimeout(()=>formRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),0);}
  async function remove(r:Lesson){if(!confirm(`确认删除 ${r.className} 的“${r.topic}”登记？`))return;try{await write('/api/records',{id:r.id,version:r.version},'DELETE');await refresh();if(editing?.id===r.id)resetForm();notify('登记已删除。');}catch(e){notify((e as Error).message);}}
  const selectedGrade=form.grade as Grade|'';
  const legacyClass=!!editing&&!!form.className&&(!selectedGrade||!classOptions[selectedGrade]?.includes(form.className));
@@ -104,11 +105,13 @@ export default function SimpleLab(){
    </div>
    {activeConflicts.length>0&&<div className="slot-conflicts" id="slot-conflicts" role="alert"><div><AlertCircle size={17}/><strong>{form.date} {form.period}已有冲突登记</strong></div><ul>{activeConflicts.map(({record,reasons})=><li key={record.id}><span>{record.teacher} · {record.className} · {record.room}</span><p>{record.topic}</p><small>{reasons.join('、')}</small></li>)}</ul><p>请核对日期、节次或上课信息，冲突解决后才能保存。</p></div>}
    <div className="fields two">
+    <label><span>实验地点 <em>*</em></span><SelectField aria-label="实验地点" required value={form.room==='教室'?'教室':'实验室'} onValueChange={value=>update('room',value==='教室'?'教室':config.rooms[0])}><option value="实验室">实验室</option><option value="教室">教室</option></SelectField></label>
+    <label><span>实验类型 <em>*</em></span><SelectField aria-label="实验类型" required aria-invalid={attemptedSave&&!form.experimentType} value={form.experimentType} onValueChange={value=>update('experimentType',value as LessonFields['experimentType'])}><option value="">请选择实验类型</option>{experimentTypes.map(type=><option key={type} value={type}>{type}</option>)}</SelectField></label>
     <label><span>年级 <em>*</em></span><SelectField aria-label="年级" required value={form.grade} onValueChange={value=>changeGrade(value)}><option value="">请选择年级</option>{grades.map(g=><option key={g} value={g}>{g}</option>)}</SelectField></label>
     <label><span>授课班级 <em>*</em></span><SelectField aria-label="授课班级" required disabled={!selectedGrade&&!legacyClass} value={form.className} onValueChange={value=>update('className',value)}><option value="">{selectedGrade?'请选择班级':'请先选择年级'}</option>{selectedGrade&&classOptions[selectedGrade].map(c=><option key={c}>{c}</option>)}{legacyClass&&<option value={form.className}>{form.className}（原登记）</option>}</SelectField></label>
     <label className="span-two"><span>实验课题 <em>*</em></span><SelectField aria-label="实验课题" required disabled={!selectedGrade&&!legacyTopic} value={form.topic} onValueChange={value=>changeTopic(value)}><option value="">{selectedGrade?'请选择本次上课课题':'请先选择年级'}</option>{selectedGrade&&curriculum[selectedGrade].map(unit=><optgroup key={unit.name} label={unit.name}>{unit.topics.map((topic,i)=><option key={topic} value={topic}>{i+1}. {topic}</option>)}</optgroup>)}{legacyTopic&&<option value={form.topic}>{form.topic}（原登记）</option>}</SelectField><small className="field-note">{selectedGrade?`${selectedGrade} · ${curriculum[selectedGrade].reduce((n,u)=>n+u.topics.length,0)}个课题，按课本单元排列`:'选择年级后，班级和课题会自动对应。'}</small></label>
     {form.topic&&<section className="teaching-content span-two"><div className="teaching-heading"><h3>课题知识点与结论</h3><span>{getTeachingContent(form.grade,form.topic)?'自动带出 · 可修改':'按实际教学填写'}</span></div><p>以下为课题参考内容，请按实际教学调整。更换课题会更新这两项内容。</p><label><span>实验核心知识点</span><textarea aria-label="实验核心知识点" rows={2} maxLength={1800} value={form.knowledge} placeholder="填写本次教学的核心知识点" onChange={e=>update('knowledge',e.target.value)}/></label><label><span>实验结论</span><textarea aria-label="实验结论" rows={2} maxLength={1800} value={form.conclusion} placeholder="根据本次教学填写结论" onChange={e=>update('conclusion',e.target.value)}/></label></section>}
-    {config.rooms.length>1&&<label className="span-two"><span>实验室</span><SelectField aria-label="实验室" value={form.room} onValueChange={value=>update('room',value)}>{config.rooms.map(r=><option key={r}>{r}</option>)}</SelectField></label>}
+    {form.room!=='教室'&&config.rooms.length>1&&<label className="span-two"><span>实验室</span><SelectField aria-label="实验室" value={form.room} onValueChange={value=>update('room',value)}>{config.rooms.map(r=><option key={r}>{r}</option>)}</SelectField></label>}
     <label className="span-two"><span>使用仪器及器材</span><textarea aria-label="使用仪器及器材" maxLength={1800} rows={2} placeholder="填写本次实际使用的器材，例如：烧杯、量筒、温度计" value={form.materials} onChange={e=>update('materials',e.target.value)}/></label>
     <label><span>仪器归还情况</span><SelectField aria-label="仪器归还情况" value={form.returned} onValueChange={value=>update('returned',value as LessonFields['returned'])}>{['已全部归还','部分未归还','无需归还'].map(t=><option key={t}>{t}</option>)}</SelectField></label>
     <label><span>设备损耗情况</span><input aria-label="设备损耗情况" maxLength={800} value={form.damage} onChange={e=>update('damage',e.target.value)} placeholder="无损耗请填“无”"/></label>

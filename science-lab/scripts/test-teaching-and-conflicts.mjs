@@ -37,4 +37,7 @@ assert.deepEqual(conflictReasons(current,{...record,teacher:'乙老师',classNam
 assert.deepEqual(conflictReasons(current,{...record,room:'实验室二',className:'122班'}),['教师节次冲突']);
 assert.deepEqual(conflictReasons(current,{...record,room:'实验室二',teacher:'乙老师'}),['班级节次冲突']);
 const msg=conflictMessage(current,record);for(const value of [current.date,current.period,current.teacher,current.className,current.room,current.topic])assert.ok(msg.includes(value));
+assert.deepEqual(conflictReasons({...current,room:'教室'},{...record,room:'教室',teacher:'乙老师',className:'122班'}),[]);
+assert.deepEqual(conflictReasons({...current,room:'教室'},{...record,room:'教室',className:'122班'}),['教师节次冲突']);
+assert.deepEqual(conflictReasons({...current,room:'教室'},{...record,room:'教室',teacher:'乙老师'}),['班级节次冲突']);
 console.log('PASS: all 80 teaching templates, automatic population, manual edits preserved, legacy blanks, unchanged observations, date/period/resource conflicts, self-edit exclusion and detailed messages.');

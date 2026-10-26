@@ -1,0 +1,40 @@
+{
+  "tables": {
+    "settings": [
+      {
+        "key": "admin",
+        "value": "legacy-admin"
+      },
+      {
+        "key": "config",
+        "value": "{\"school\":\"马路镇中心校本部\",\"teachers\":[\"教师1\",\"教师2\",\"教师3\",\"教师4\",\"教师5\"],\"rooms\":[\"科学实验室\"]}"
+      }
+    ],
+    "lessons": [
+      {
+        "id": "legacy-qa-record",
+        "owner": "legacy-admin",
+        "teacher": "教师1",
+        "date": "2026-01-01",
+        "period": "第1节",
+        "class_name": "121班",
+        "grade": "四年级",
+        "room": "科学实验室",
+        "topic": "空气能占据空间吗",
+        "materials": "纸巾",
+        "knowledge": "空气占据空间",
+        "observations": "测试现象",
+        "conclusion": "测试结论",
+        "feedback": "测试反馈",
+        "returned": "已全部归还",
+        "damage": "无",
+        "version": 2,
+        "deleted": 0,
+        "created_at": "2026-01-01T00:00:00Z",
+        "updated_at": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "audit": [],
+    "plans": []
+  }
+}

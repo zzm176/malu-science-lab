@@ -24,7 +24,9 @@ export default function SelectField({value,onValueChange,children,id,name,disabl
  const options=readOptions(children);
  const groups=[...new Set(options.map(option=>option.group))];
  function item(option:Option){return <Select.Item className="lab-select-option" key={option.value} value={option.value||emptyValue} disabled={option.disabled}><Select.ItemText>{option.label}</Select.ItemText><Select.ItemIndicator className="lab-select-check"><Check size={15}/></Select.ItemIndicator></Select.Item>;}
- return <Select.Root value={value||emptyValue} onValueChange={next=>onValueChange(next===emptyValue?'':next)} name={name} disabled={disabled} required={required}>
+ // Blank options use our sentinel. A raw empty value can be emitted by the
+ // hidden native select while a controlled value is restored inside a form.
+ return <Select.Root value={value||emptyValue} onValueChange={next=>{if(next)onValueChange(next===emptyValue?'':next);}} name={name} disabled={disabled} required={required}>
   <Select.Trigger {...aria} id={id} className={`lab-select ${className}`}><Select.Value className="lab-select-value"/><Select.Icon className="lab-select-arrow"><ChevronDown size={16}/></Select.Icon></Select.Trigger>
   <Select.Portal><Select.Content className="lab-select-menu" position="popper" side="bottom" align="start" sideOffset={6} collisionPadding={12}><Select.Viewport className="lab-select-options">{groups.map((group,index)=>group?<Select.Group key={group}><Select.Label className="lab-select-group">{group}</Select.Label>{options.filter(option=>option.group===group).map(item)}</Select.Group>:<Select.Group key={`ungrouped-${index}`}>{options.filter(option=>!option.group).map(item)}</Select.Group>)}</Select.Viewport></Select.Content></Select.Portal>
  </Select.Root>;

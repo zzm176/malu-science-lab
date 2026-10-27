@@ -8,6 +8,7 @@ export function conflictReasons(form:Slot,record:Slot):string[]{
  return reasons;
 }
 export function slotConflicts<T extends Slot>(records:T[],form:Slot,period=form.period,excludeId?:string):{record:T;reasons:string[]}[]{
+ if(!form.date||!form.period||!form.room||!period)return [];
  return records.filter(r=>!excludeId||r.id!==excludeId).map(record=>({record,reasons:conflictReasons({...form,period},record)})).filter(c=>c.reasons.length>0);
 }
 export function conflictMessage(form:Slot,record:Slot){

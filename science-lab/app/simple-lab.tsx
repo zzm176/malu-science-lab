@@ -13,7 +13,7 @@ type Data={records:Lesson[];config:Settings;user:User};
 type Filters={grade:string;className:string;teacher:string;from:string;to:string};
 const emptyFilters:Filters={grade:'',className:'',teacher:'',from:'',to:''};
 function blankForm(config:Settings,teacher='',grade:Grade|''=''):LessonFields{
- return {teacher,date:today(),period:'第1节',grade,className:'',room:config.rooms[0],experimentType:'',topic:'',materials:'',knowledge:'',observations:'',conclusion:'',feedback:'',returned:'已全部归还',damage:'无'};
+ return {teacher,date:today(),period:'第1节',grade,className:'',room:'',experimentType:'',topic:'',materials:'',knowledge:'',observations:'',conclusion:'',feedback:'',returned:'已全部归还',damage:'无'};
 }
 function Modal({title,children,onClose,className=''}:{title:string;children:ReactNode;onClose:()=>void;className?:string}){
  const ref=useRef<HTMLDialogElement>(null);
@@ -41,14 +41,14 @@ export default function SimpleLab(){
  async function refresh(){
   try{const res=await fetch('/api/lab',{cache:'no-store'});if(res.status===401){setLogin(true);setData(null);return;}
    const next=await res.json() as Data&{error?:string};if(!res.ok)throw new Error(next.error||'暂时无法连接云端。');
-   setData(next);setLogin(false);setConnectionError('');
    if(firstLoad.current){firstLoad.current=false;let teacher='',grade:Grade|''='';try{teacher=localStorage.getItem('lab-default-teacher')||'';const g=localStorage.getItem('lab-default-grade')||'';if(grades.includes(g as Grade))grade=g as Grade;}catch{}setForm(blankForm(next.config,next.config.teachers.includes(teacher)?teacher:'',grade));}
+   setData(next);setLogin(false);setConnectionError('');
   }catch(e){setConnectionError((e as Error).message);}finally{setLoading(false);}
  }
  useEffect(()=>{refresh();const timer=setInterval(()=>{if(document.visibilityState==='visible')refresh();},30000);window.addEventListener('focus',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);};},[]);
- useEffect(()=>{if(!data||restoredFor.current===data.user.id)return;restoredFor.current=data.user.id;try{const saved=localStorage.getItem('lab-simple-draft-'+data.user.id);if(saved){const d=JSON.parse(saved);const restoredForm={...blankForm(data.config),...d.form};setForm(d.teachingDefaultsVersion===1?restoredForm:fillMissingTeaching(restoredForm));setEditing(d.editing||null);setRestored(true);setDirty(true);}}catch{}setDraftReady(true);},[data]);
+ useEffect(()=>{if(!data||restoredFor.current===data.user.id)return;restoredFor.current=data.user.id;try{const saved=localStorage.getItem('lab-simple-draft-'+data.user.id);if(saved){const d=JSON.parse(saved);const restoredForm={...blankForm(data.config),...d.form};if(!d.editing&&d.locationSelectionVersion!==1&&restoredForm.room!=='教室')restoredForm.room='';setForm(d.teachingDefaultsVersion===1?restoredForm:fillMissingTeaching(restoredForm));setEditing(d.editing||null);setRestored(true);setDirty(true);}}catch{}setDraftReady(true);},[data]);
  useEffect(()=>{if(data&&!editing)setForm(f=>f.teacher&&!data.config.teachers.includes(f.teacher)?{...f,teacher:''}:f);},[data?.config.teachers.join('|'),editing?.id]);
- useEffect(()=>{if(!data||!draftReady||!dirty)return;try{localStorage.setItem('lab-simple-draft-'+data.user.id,JSON.stringify({form,editing,teachingDefaultsVersion:1}));}catch{}},[form,editing,dirty,draftReady,data?.user.id]);
+ useEffect(()=>{if(!data||!draftReady||!dirty)return;try{localStorage.setItem('lab-simple-draft-'+data.user.id,JSON.stringify({form,editing,teachingDefaultsVersion:1,locationSelectionVersion:1}));}catch{}},[form,editing,dirty,draftReady,data?.user.id]);
  useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty]);
  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(''),5000);return()=>clearTimeout(timer);},[toast]);
  const notify=(text:string)=>setToast(text);
@@ -59,7 +59,8 @@ export default function SimpleLab(){
  function resetForm(keepTeacher=true){setForm(blankForm(config,keepTeacher?form.teacher:'',form.grade as Grade|''));setEditing(null);setFormError('');setAttemptedSave(false);clearDraft();}
  async function save(e:FormEvent){
   e.preventDefault();setFormError('');setAttemptedSave(true);
-  if(!form.teacher||!form.date||!form.period||!form.room){setFormError('请先选择教师、上课日期和节次。');return;}
+  if(!form.teacher||!form.date||!form.period){setFormError('请先选择教师、上课日期和节次。');return;}
+  if(!form.room){setFormError('请选择上课地点：实验室或教室。');formRef.current?.querySelector<HTMLButtonElement>('[aria-label="实验地点"]')?.focus();return;}
   const unchangedLegacy=editing&&!editing.grade&&!form.grade&&form.className===editing.className&&form.topic===editing.topic;
   if(!unchangedLegacy&&!validSelection(form.grade,form.className,form.topic)){setFormError('请选择年级，再选择对应的班级和实验课题。');return;}
   if(!form.damage.trim()){setFormError('请填写设备损耗情况，无损耗请填“无”。');return;}
@@ -103,22 +104,25 @@ export default function SimpleLab(){
     <label><span>上课日期 <em>*</em></span><input aria-label="上课日期" type="date" required max={today()} value={form.date} onChange={e=>update('date',e.target.value)}/></label>
     <label><span>上课节次 <em>*</em></span><SelectField className={activeConflicts.length?'has-conflict':''} aria-label="上课节次" aria-invalid={activeConflicts.length>0} aria-describedby={activeConflicts.length?'slot-conflicts':undefined} value={form.period} onValueChange={value=>update('period',value as LessonFields['period'])}>{periods.map(p=><option key={p} value={p}>{p}{periodConflicts[p].length?'（冲突）':''}</option>)}</SelectField></label>
    </div>
-   {activeConflicts.length>0&&<div className="slot-conflicts" id="slot-conflicts" role="alert"><div><AlertCircle size={17}/><strong>{form.date} {form.period}已有冲突登记</strong></div><ul>{activeConflicts.map(({record,reasons})=><li key={record.id}><span>{record.teacher} · {record.className} · {record.room}</span><p>{record.topic}</p><small>{reasons.join('、')}</small></li>)}</ul><p>请核对日期、节次或上课信息，冲突解决后才能保存。</p></div>}
    <div className="fields two">
-    <label><span>实验地点 <em>*</em></span><SelectField aria-label="实验地点" required value={form.room==='教室'?'教室':'实验室'} onValueChange={value=>update('room',value==='教室'?'教室':config.rooms[0])}><option value="实验室">实验室</option><option value="教室">教室</option></SelectField></label>
+    <label><span>实验地点 <em>*</em></span><SelectField aria-label="实验地点" aria-describedby="location-check-note" aria-invalid={attemptedSave&&!form.room} required disabled={!form.date||!form.period} value={form.room?(form.room==='教室'?'教室':'实验室'):''} onValueChange={value=>update('room',!value?'':value==='教室'?'教室':config.rooms[0])}><option value="">请选择上课地点</option><option value="实验室">实验室</option><option value="教室">教室</option></SelectField></label>
     <label><span>实验类型 <em>*</em></span><SelectField aria-label="实验类型" required aria-invalid={attemptedSave&&!form.experimentType} value={form.experimentType} onValueChange={value=>update('experimentType',value as LessonFields['experimentType'])}><option value="">请选择实验类型</option>{experimentTypes.map(type=><option key={type} value={type}>{type}</option>)}</SelectField></label>
+    {form.room&&form.room!=='教室'&&config.rooms.length>1&&<label className="span-two"><span>实验室</span><SelectField aria-label="实验室" value={form.room} onValueChange={value=>update('room',value)}>{config.rooms.map(r=><option key={r}>{r}</option>)}</SelectField></label>}
+   </div>
+   <p id="location-check-note" className="field-note" aria-live="polite">{!form.date||!form.period?'请先填写上课日期和节次，再选择上课地点。':!form.room?'请先选择上课地点，再检查当前时段是否冲突。':form.room==='教室'?'已按教室上课核对：不同班级可同时使用各自教室，仍需核对教师和班级节次。':'已按所选实验室核对：检查实验室占用，同时核对教师和班级节次。'}</p>
+   {activeConflicts.length>0&&<div className="slot-conflicts" id="slot-conflicts" role="alert"><div><AlertCircle size={17}/><strong>{form.date} {form.period} · {form.room}存在冲突</strong></div><ul>{activeConflicts.map(({record,reasons})=><li key={record.id}><span>{record.teacher} · {record.className} · {record.room}</span><p>{record.topic}</p><small>{reasons.join('、')}</small></li>)}</ul><p>请核对上课地点、教师、班级和节次，冲突解决后才能保存。</p></div>}
+   <div className="fields two">
     <label><span>年级 <em>*</em></span><SelectField aria-label="年级" required value={form.grade} onValueChange={value=>changeGrade(value)}><option value="">请选择年级</option>{grades.map(g=><option key={g} value={g}>{g}</option>)}</SelectField></label>
     <label><span>授课班级 <em>*</em></span><SelectField aria-label="授课班级" required disabled={!selectedGrade&&!legacyClass} value={form.className} onValueChange={value=>update('className',value)}><option value="">{selectedGrade?'请选择班级':'请先选择年级'}</option>{selectedGrade&&classOptions[selectedGrade].map(c=><option key={c}>{c}</option>)}{legacyClass&&<option value={form.className}>{form.className}（原登记）</option>}</SelectField></label>
     <label className="span-two"><span>实验课题 <em>*</em></span><SelectField aria-label="实验课题" required disabled={!selectedGrade&&!legacyTopic} value={form.topic} onValueChange={value=>changeTopic(value)}><option value="">{selectedGrade?'请选择本次上课课题':'请先选择年级'}</option>{selectedGrade&&curriculum[selectedGrade].map(unit=><optgroup key={unit.name} label={unit.name}>{unit.topics.map((topic,i)=><option key={topic} value={topic}>{i+1}. {topic}</option>)}</optgroup>)}{legacyTopic&&<option value={form.topic}>{form.topic}（原登记）</option>}</SelectField><small className="field-note">{selectedGrade?`${selectedGrade} · ${curriculum[selectedGrade].reduce((n,u)=>n+u.topics.length,0)}个课题，按课本单元排列`:'选择年级后，班级和课题会自动对应。'}</small></label>
     {form.topic&&<section className="teaching-content span-two"><div className="teaching-heading"><h3>课题知识点与结论</h3><span>{getTeachingContent(form.grade,form.topic)?'自动带出 · 可修改':'按实际教学填写'}</span></div><p>以下为课题参考内容，请按实际教学调整。更换课题会更新这两项内容。</p><label><span>实验核心知识点</span><textarea aria-label="实验核心知识点" rows={2} maxLength={1800} value={form.knowledge} placeholder="填写本次教学的核心知识点" onChange={e=>update('knowledge',e.target.value)}/></label><label><span>实验结论</span><textarea aria-label="实验结论" rows={2} maxLength={1800} value={form.conclusion} placeholder="根据本次教学填写结论" onChange={e=>update('conclusion',e.target.value)}/></label></section>}
-    {form.room!=='教室'&&config.rooms.length>1&&<label className="span-two"><span>实验室</span><SelectField aria-label="实验室" value={form.room} onValueChange={value=>update('room',value)}>{config.rooms.map(r=><option key={r}>{r}</option>)}</SelectField></label>}
     <label className="span-two"><span>使用仪器及器材</span><textarea aria-label="使用仪器及器材" maxLength={1800} rows={2} placeholder="填写本次实际使用的器材，例如：烧杯、量筒、温度计" value={form.materials} onChange={e=>update('materials',e.target.value)}/></label>
     <label><span>仪器归还情况</span><SelectField aria-label="仪器归还情况" value={form.returned} onValueChange={value=>update('returned',value as LessonFields['returned'])}>{['已全部归还','部分未归还','无需归还'].map(t=><option key={t}>{t}</option>)}</SelectField></label>
     <label><span>设备损耗情况</span><input aria-label="设备损耗情况" maxLength={800} value={form.damage} onChange={e=>update('damage',e.target.value)} placeholder="无损耗请填“无”"/></label>
    </div>
    <section className="experiment-results" aria-labelledby="experiment-results-heading"><div className="results-heading"><h3 id="experiment-results-heading">实验数据与反馈</h3><span>两项必填</span></div><p>请按本次课堂实际情况填写。没有测量数值时，可记录观察到的实验现象。</p>{([['observations','实验现象与数据记录','本次实际观察到的现象和测量数据。'],['feedback','实验效果与学习反馈','学生的学习情况和教学反馈。']] as const).map(([key,label,placeholder])=><label key={key} htmlFor={`lesson-${key}`}><span>{label} <em>*</em></span><textarea id={`lesson-${key}`} name={key} aria-label={label} required aria-invalid={attemptedSave&&!form[key].trim()} aria-describedby={attemptedSave&&!form[key].trim()?`${key}-error`:undefined} rows={3} maxLength={2400} value={form[key]} placeholder={placeholder} onChange={e=>update(key,e.target.value)}/>{attemptedSave&&!form[key].trim()&&<p className="field-error" id={`${key}-error`}>请填写{label}。</p>}</label>)}</section>
    {formError&&<div className="alert" role="alert"><AlertCircle size={17}/>{formError}</div>}
-   <div className="form-bottom"><span><Cloud size={15}/>{activeConflicts.length?'请先解决当前节次冲突':'一次登记，同步用于两份表格'}</span><button className="button primary" disabled={saving||activeConflicts.length>0}><Check size={17}/>{saving?'正在保存…':editing?'保存修改':'保存登记'}</button></div>
+   <div className="form-bottom"><span><Cloud size={15}/>{!form.room?'选择上课地点后检查冲突':activeConflicts.length?'请先解决当前节次冲突':'一次登记，同步用于两份表格'}</span><button className="button primary" disabled={saving||activeConflicts.length>0}><Check size={17}/>{saving?'正在保存…':editing?'保存修改':'保存登记'}</button></div>
   </form>
   <div className="card courses-entry"><div><h2>已登记 {records.length} 堂课程</h2><p>按日期查看课程，查找或补充实验记录。</p></div><button className="button secondary" onClick={()=>switchView('courses')}>查看已登记课程<ChevronRight size={16}/></button></div>
   </>:view==='courses'?<CourseRecords records={records} config={config} onOpen={setOpenCourse} onRegister={()=>switchView('register')}/>:<>

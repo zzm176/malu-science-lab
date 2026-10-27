@@ -2,9 +2,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
-const out=path.resolve('outputs/teaching-check');await fs.mkdir(out,{recursive:true});
+const root=path.resolve(import.meta.dirname,'..'),out=path.resolve(root,'outputs/teaching-check');await fs.mkdir(out,{recursive:true});
 for(const name of ['curriculum','teaching-content','conflicts']){
- const source=await fs.readFile(`lib/${name}.ts`,'utf8');
+ const source=await fs.readFile(path.join(root,'lib',name+'.ts'),'utf8');
  await fs.writeFile(path.join(out,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText);
 }
 const {curriculum,grades}=await import(path.join(out,'curriculum.mjs'));
@@ -28,6 +28,12 @@ const switched=selectTopic(manual,'声音的高低');assert.match(switched.knowl
 const current={date:'2026-10-22',period:'第2节',teacher:'甲老师',className:'121班',room:'实验室一',topic:'空气能占据空间吗'};
 const record={...current,id:'existing',deleted:false};
 assert.deepEqual(conflictReasons(current,record),['实验室已占用','教师节次冲突','班级节次冲突']);
+assert.deepEqual(slotConflicts([record],{...current,room:''}),[],'do not warn before a location is chosen, even when teacher/class match');
+assert.deepEqual(slotConflicts([record],{...current,date:''}),[],'wait for a complete date');
+assert.deepEqual(slotConflicts([record],{...current,period:''},'第2节'),[],'wait for the selected period before annotating period choices');
+const independent={...current,teacher:'乙老师',className:'122班'};
+assert.deepEqual(slotConflicts([record],{...independent,room:'教室'}),[],'a classroom can coexist with another teacher in the lab');
+assert.deepEqual(slotConflicts([record],independent).map(c=>c.reasons),[['实验室已占用']]);
 assert.equal(slotConflicts([record],current,'第2节','existing').length,0);
 assert.equal(slotConflicts([{...record,deleted:true}],current).length,0);
 assert.equal(slotConflicts([{...record,date:'2026-10-21'}],current).length,0);

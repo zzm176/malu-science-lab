@@ -3,7 +3,7 @@ export const periods=['第1节','第2节','第3节','第4节','第5节','第6节
 export const experimentTypes=['演示实验','小组实验'] as const;
 export const defaults={school:'马路镇中心校本部',teachers:['教师1','教师2','教师3','教师4','教师5'],rooms:['科学实验室']};
 export const lessonFields=z.object({
-  grade:z.enum(['四年级','五年级','六年级','']).default(''),
+  grade:z.enum(['三年级','四年级','五年级','六年级','']).default(''),
   teacher:z.string().trim().min(1).max(40),
   date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>{const d=new Date(v+'T00:00:00Z');return !isNaN(+d)&&d.toISOString().slice(0,10)===v;},'日期无效'),
   period:z.enum(['第1节','第2节','第3节','第4节','第5节','第6节','第7节','第8节']),

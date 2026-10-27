@@ -57,10 +57,13 @@ try{
  assert.equal((await post('/api/records',{...created,feedback:'过期修改'},teacher,true)).status,409);
  assert.equal((await post('/api/records',{...current,feedback:' '},teacher,true)).status,400);
  const adminOwned=await post('/api/records',{...record,date:'2026-01-01'},admin,true);assert.equal(adminOwned.status,200);const protectedRecord=(await adminOwned.json()).record;
+ const gradeThreeResponse=await post('/api/records',{...record,date:'2026-01-02',period:'第2节',grade:'三年级',className:'127班',topic:'水珠从哪里来',knowledge:'空气中的水蒸气遇冷形成小水珠',conclusion:'冷杯外壁水珠来自空气中的水蒸气'},admin,true);assert.equal(gradeThreeResponse.status,200);const gradeThree=(await gradeThreeResponse.json()).record;
+ assert.equal(gradeThree.grade,'三年级');assert.equal(gradeThree.className,'127班');assert.equal(gradeThree.topic,'水珠从哪里来');
  assert.equal((await post('/api/records',{...protectedRecord,feedback:'越权修改'},teacher,true)).status,403);
  assert.equal((await post('/api/records',{id:protectedRecord.id,version:protectedRecord.version},teacher,true,base,'DELETE')).status,403);
  for(const type of ['summary','detail','bundle']){const exported=await get('/api/export?type='+type+'&ids='+created.id,teacher);assert.equal(exported.status,200);const bytes=new Uint8Array(await exported.arrayBuffer());assert.ok(bytes.length>1000);assert.equal(bytes[0],80);assert.equal(bytes[1],75);}
  assert.equal((await post('/api/records',{id:created.id,version:current.version},teacher,true,base,'DELETE')).status,200);
+ assert.equal((await post('/api/records',{id:gradeThree.id,version:gradeThree.version},admin,true,base,'DELETE')).status,200);
  const sessions=await get('/api/lab',teacher);assert.equal(sessions.status,200);
 
  const fresh=await login('admin',newPassword);admin=cookie(fresh);

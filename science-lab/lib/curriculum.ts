@@ -1,9 +1,14 @@
-// 课题逐项核对自项目中的教科版四、五、六年级上册PDF，目录页均为PDF第6—7页。
+// 课题逐项核对自用户提供的教科版三至六年级上册教材目录。
 // 只保留课题目录，不发布课本原文、图片或整本PDF。
-export const grades=['四年级','五年级','六年级'] as const;
+export const grades=['三年级','四年级','五年级','六年级'] as const;
 export type Grade=typeof grades[number];
 export type Unit={name:string;topics:string[]};
 export const curriculum:Record<Grade,Unit[]>={
+ '三年级':[
+  {name:'第一单元 · 天气',topics:['我们关心天气','认识气温计','测量气温','测量降水量','观测风','观察云','天气预报','天气的影响']},
+  {name:'第二单元 · 水',topics:['水到哪里去了','水珠从哪里来','水沸腾了','水结冰了','冰熔化了','水能溶解多少物质','加快溶解','用水分离']},
+  {name:'第三单元 · 物体的运动',topics:['运动和位置','各种各样的运动','直线运动和曲线运动','相同距离比快慢','相同时间比快慢','运动和能量','设计和制作“过山车”','测试“过山车”']},
+ ],
  '四年级':[
   {name:'第一单元 · 空气',topics:['感受空气','空气能占据空间吗','空气占据的空间会改变吗','空气有质量吗','空气流动有力量','我们来做“热气球”','风的成因','自制打气筒']},
   {name:'第二单元 · 呼吸与消化',topics:['我们的呼吸与消化','认识呼吸器官','呼吸的变化','测量肺活量','口腔里的消化','胃和小肠里的消化','食物在身体里的旅行','呵护我们的器官']},
@@ -23,13 +28,14 @@ export const curriculum:Record<Grade,Unit[]>={
  ],
 };
 export const classOptions:Record<Grade,string[]>={
+ '三年级':Array.from({length:6},(_,i)=>`${127+i}班`),
  '四年级':Array.from({length:6},(_,i)=>`${121+i}班`),
  '五年级':Array.from({length:6},(_,i)=>`${115+i}班`),
  '六年级':Array.from({length:7},(_,i)=>`${108+i}班`),
 };
 export function inferGrade(className:string):Grade|''{
  const n=Number(className.match(/^(\d{3})班$/)?.[1]);
- return n>=108&&n<=114?'六年级':n>=115&&n<=120?'五年级':n>=121&&n<=126?'四年级':'';
+ return n>=108&&n<=114?'六年级':n>=115&&n<=120?'五年级':n>=121&&n<=126?'四年级':n>=127&&n<=132?'三年级':'';
 }
 export function validSelection(grade:string,className:string,topic:string){
  if(!grades.includes(grade as Grade))return false;

@@ -16,7 +16,8 @@ for(const grade of grades){
  assert.deepEqual(Object.keys(teachingContent[grade]).sort(),topics.toSorted());
  for(const topic of topics){const content=getTeachingContent(grade,topic);assert.ok(content.knowledge.length>10);assert.ok(content.conclusion.length>10);count++;}
 }
-assert.equal(count,80);assert.equal(getTeachingContent('四年级','研究放大镜'),null);
+assert.equal(count,104);assert.equal(getTeachingContent('四年级','研究放大镜'),null);
+assert.match(getTeachingContent('三年级','水珠从哪里来').conclusion,/水蒸气/);
 let form={grade:'四年级',topic:'',knowledge:'',conclusion:'',observations:'实际现象，不自动改写'};
 form=selectTopic(form,'空气能占据空间吗');assert.match(form.knowledge,/空气占据空间/);assert.match(form.conclusion,/空气能占据/);
 const manual={...form,knowledge:'教师修改的知识点',conclusion:'教师修改的结论'};
@@ -46,4 +47,4 @@ const msg=conflictMessage(current,record);for(const value of [current.date,curre
 assert.deepEqual(conflictReasons({...current,room:'教室'},{...record,room:'教室',teacher:'乙老师',className:'122班'}),[]);
 assert.deepEqual(conflictReasons({...current,room:'教室'},{...record,room:'教室',className:'122班'}),['教师节次冲突']);
 assert.deepEqual(conflictReasons({...current,room:'教室'},{...record,room:'教室',teacher:'乙老师'}),['班级节次冲突']);
-console.log('PASS: all 80 teaching templates, automatic population, manual edits preserved, legacy blanks, unchanged observations, date/period/resource conflicts, self-edit exclusion and detailed messages.');
+console.log('PASS: all 104 teaching templates, automatic population, manual edits preserved, legacy blanks, unchanged observations, date/period/resource conflicts, self-edit exclusion and detailed messages.');

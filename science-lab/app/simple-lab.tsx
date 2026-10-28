@@ -3,7 +3,7 @@ import { useEffect,useRef,useState,type FormEvent,type ReactNode } from 'react';
 import SelectField from './select-field';
 import { FlaskConical,ClipboardPen,Download,Cloud,Check,ChevronRight,FileSpreadsheet,RefreshCw,X,Pencil,Trash2,AlertCircle,LogOut,CalendarDays } from 'lucide-react';
 import { defaults,periods,experimentTypes,today,type Lesson,type LessonFields,type Settings } from '@/lib/lab';
-import { grades,curriculum,classOptions,inferGrade,validSelection,type Grade } from '@/lib/curriculum';
+import { grades,curriculum,classOptions,inferGrade,suggestNextTopic,validSelection,type Grade,type TopicSuggestion } from '@/lib/curriculum';
 import { selectTopic,fillMissingTeaching,getTeachingContent } from '@/lib/teaching-content';
 import { slotConflicts } from '@/lib/conflicts';
 import CourseRecords,{CourseDetail} from './course-records';
@@ -28,6 +28,7 @@ export default function SimpleLab(){
  const [data,setData]=useState<Data|null>(null),[loading,setLoading]=useState(true),[login,setLogin]=useState(false),[connectionError,setConnectionError]=useState('');
  const [view,setView]=useState<View>('register'),[toast,setToast]=useState('');
  const [form,setForm]=useState<LessonFields>(blankForm(defaults)),[editing,setEditing]=useState<Lesson|null>(null),[saving,setSaving]=useState(false),[formError,setFormError]=useState('');
+ const [topicProgressNote,setTopicProgressNote]=useState('');
  const [attemptedSave,setAttemptedSave]=useState(false);
  const [filters,setFilters]=useState<Filters>(emptyFilters),[exporting,setExporting]=useState(''),[showTeachers,setShowTeachers]=useState(false),[openCourse,setOpenCourse]=useState('');
  const [draftReady,setDraftReady]=useState(false),[restored,setRestored]=useState(false),[dirty,setDirty]=useState(false);
@@ -53,10 +54,25 @@ export default function SimpleLab(){
  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(''),5000);return()=>clearTimeout(timer);},[toast]);
  const notify=(text:string)=>setToast(text);
  function update<K extends keyof LessonFields>(field:K,value:LessonFields[K]){setDirty(true);setForm(f=>({...f,[field]:value}));setFormError('');}
- function changeGrade(value:string){setDirty(true);setForm(f=>({...f,grade:value as Grade|'',className:'',topic:'',knowledge:'',conclusion:''}));setFormError('');}
- function changeTopic(value:string){setDirty(true);setForm(f=>selectTopic(f,value));setFormError('');}
+ function changeGrade(value:string){setDirty(true);setTopicProgressNote('');setForm(f=>({...f,grade:value as Grade|'',className:'',topic:'',knowledge:'',conclusion:''}));setFormError('');}
+ function progressMessage(className:string,suggestion:TopicSuggestion){
+  if(suggestion.status==='first')return `${className}暂无历史登记，已自动选择本册第一课“${suggestion.topic}”。`;
+  if(suggestion.status==='next')return `根据${className}最近登记的“${suggestion.previousTopic}”，已自动选择下一课“${suggestion.topic}”。`;
+  if(suggestion.status==='complete')return `${className}最近登记的是本册最后一课“${suggestion.previousTopic}”，请确认是否已完成本册课程。`;
+  if(suggestion.status==='unmatched')return `${className}最近登记的“${suggestion.previousTopic}”不在当前教材目录中，请手动选择本次课题。`;
+  return '';
+ }
+ function changeClass(value:string){
+  setDirty(true);setFormError('');
+  if(editing){setTopicProgressNote('');setForm(f=>({...f,className:value}));return;}
+  const grade=form.grade as Grade|'';
+  const suggestion=grade&&value?suggestNextTopic(records,grade,value):null;
+  setTopicProgressNote(suggestion?progressMessage(value,suggestion):'');
+  setForm(f=>{const next={...f,className:value,topic:'',knowledge:'',conclusion:''};return suggestion?.topic?selectTopic(next,suggestion.topic):next;});
+ }
+ function changeTopic(value:string){setDirty(true);setTopicProgressNote('');setForm(f=>selectTopic(f,value));setFormError('');}
  function clearDraft(){try{if(data)localStorage.removeItem('lab-simple-draft-'+data.user.id);}catch{}setDirty(false);setRestored(false);}
- function resetForm(keepTeacher=true){setForm(blankForm(config,keepTeacher?form.teacher:'',form.grade as Grade|''));setEditing(null);setFormError('');setAttemptedSave(false);clearDraft();}
+ function resetForm(keepTeacher=true){setForm(blankForm(config,keepTeacher?form.teacher:'',form.grade as Grade|''));setEditing(null);setTopicProgressNote('');setFormError('');setAttemptedSave(false);clearDraft();}
  async function save(e:FormEvent){
   e.preventDefault();setFormError('');setAttemptedSave(true);
   if(!form.teacher||!form.date||!form.period){setFormError('请先选择教师、上课日期和节次。');return;}
@@ -74,7 +90,7 @@ export default function SimpleLab(){
    resetForm();await refresh();notify(editing?'修改已保存。':'登记已保存到云端。');
   }catch(e){setFormError((e as Error).message);if((e as Error&{status?:number}).status===409)await refresh();}finally{setSaving(false);}
  }
- function edit(r:Lesson){if(dirty&&!confirm('当前有尚未提交的内容，确认放弃并编辑这条记录？'))return;setEditing(r);setForm(fillMissingTeaching<LessonFields>({...r,experimentType:r.experimentType||''}));setFormError('');setAttemptedSave(false);setRestored(false);setDirty(false);switchView('register');setTimeout(()=>formRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),0);}
+ function edit(r:Lesson){if(dirty&&!confirm('当前有尚未提交的内容，确认放弃并编辑这条记录？'))return;setEditing(r);setTopicProgressNote('');setForm(fillMissingTeaching<LessonFields>({...r,experimentType:r.experimentType||''}));setFormError('');setAttemptedSave(false);setRestored(false);setDirty(false);switchView('register');setTimeout(()=>formRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),0);}
  async function remove(r:Lesson){if(!confirm(`确认删除 ${r.className} 的“${r.topic}”登记？`))return;try{await write('/api/records',{id:r.id,version:r.version},'DELETE');await refresh();if(editing?.id===r.id)resetForm();notify('登记已删除。');}catch(e){notify((e as Error).message);}}
  const selectedGrade=form.grade as Grade|'';
  const legacyClass=!!editing&&!!form.className&&(!selectedGrade||!classOptions[selectedGrade]?.includes(form.className));
@@ -113,8 +129,8 @@ export default function SimpleLab(){
    {activeConflicts.length>0&&<div className="slot-conflicts" id="slot-conflicts" role="alert"><div><AlertCircle size={17}/><strong>{form.date} {form.period} · {form.room}存在冲突</strong></div><ul>{activeConflicts.map(({record,reasons})=><li key={record.id}><span>{record.teacher} · {record.className} · {record.room}</span><p>{record.topic}</p><small>{reasons.join('、')}</small></li>)}</ul><p>请核对上课地点、教师、班级和节次，冲突解决后才能保存。</p></div>}
    <div className="fields two">
     <label><span>年级 <em>*</em></span><SelectField aria-label="年级" required value={form.grade} onValueChange={value=>changeGrade(value)}><option value="">请选择年级</option>{grades.map(g=><option key={g} value={g}>{g}</option>)}</SelectField></label>
-    <label><span>授课班级 <em>*</em></span><SelectField aria-label="授课班级" required disabled={!selectedGrade&&!legacyClass} value={form.className} onValueChange={value=>update('className',value)}><option value="">{selectedGrade?'请选择班级':'请先选择年级'}</option>{selectedGrade&&classOptions[selectedGrade].map(c=><option key={c}>{c}</option>)}{legacyClass&&<option value={form.className}>{form.className}（原登记）</option>}</SelectField></label>
-    <label className="span-two"><span>实验课题 <em>*</em></span><SelectField aria-label="实验课题" required disabled={!selectedGrade&&!legacyTopic} value={form.topic} onValueChange={value=>changeTopic(value)}><option value="">{selectedGrade?'请选择本次上课课题':'请先选择年级'}</option>{selectedGrade&&curriculum[selectedGrade].map(unit=><optgroup key={unit.name} label={unit.name}>{unit.topics.map((topic,i)=><option key={topic} value={topic}>{i+1}. {topic}</option>)}</optgroup>)}{legacyTopic&&<option value={form.topic}>{form.topic}（原登记）</option>}</SelectField><small className="field-note">{selectedGrade?`${selectedGrade} · ${curriculum[selectedGrade].reduce((n,u)=>n+u.topics.length,0)}个课题，按课本单元排列`:'选择年级后，班级和课题会自动对应。'}</small></label>
+    <label><span>授课班级 <em>*</em></span><SelectField aria-label="授课班级" required disabled={!selectedGrade&&!legacyClass} value={form.className} onValueChange={value=>changeClass(value)}><option value="">{selectedGrade?'请选择班级':'请先选择年级'}</option>{selectedGrade&&classOptions[selectedGrade].map(c=><option key={c}>{c}</option>)}{legacyClass&&<option value={form.className}>{form.className}（原登记）</option>}</SelectField></label>
+    <label className="span-two"><span>实验课题 <em>*</em></span><SelectField aria-label="实验课题" aria-describedby={topicProgressNote?'topic-progress-note':undefined} required disabled={!selectedGrade&&!legacyTopic} value={form.topic} onValueChange={value=>changeTopic(value)}><option value="">{selectedGrade?'请选择本次上课课题':'请先选择年级'}</option>{selectedGrade&&curriculum[selectedGrade].map(unit=><optgroup key={unit.name} label={unit.name}>{unit.topics.map((topic,i)=><option key={topic} value={topic}>{i+1}. {topic}</option>)}</optgroup>)}{legacyTopic&&<option value={form.topic}>{form.topic}（原登记）</option>}</SelectField><small className="field-note" id={topicProgressNote?'topic-progress-note':undefined} aria-live="polite">{topicProgressNote|| (selectedGrade?`${selectedGrade} · ${curriculum[selectedGrade].reduce((n,u)=>n+u.topics.length,0)}个课题，按课本单元排列`:'选择年级后，班级和课题会自动对应。')}</small></label>
     {form.topic&&<section className="teaching-content span-two"><div className="teaching-heading"><h3>课题知识点与结论</h3><span>{getTeachingContent(form.grade,form.topic)?'自动带出 · 可修改':'按实际教学填写'}</span></div><p>以下为课题参考内容，请按实际教学调整。更换课题会更新这两项内容。</p><label><span>实验核心知识点</span><textarea aria-label="实验核心知识点" rows={2} maxLength={1800} value={form.knowledge} placeholder="填写本次教学的核心知识点" onChange={e=>update('knowledge',e.target.value)}/></label><label><span>实验结论</span><textarea aria-label="实验结论" rows={2} maxLength={1800} value={form.conclusion} placeholder="根据本次教学填写结论" onChange={e=>update('conclusion',e.target.value)}/></label></section>}
     <label className="span-two"><span>使用仪器及器材</span><textarea aria-label="使用仪器及器材" maxLength={1800} rows={2} placeholder="填写本次实际使用的器材，例如：烧杯、量筒、温度计" value={form.materials} onChange={e=>update('materials',e.target.value)}/></label>
     <label><span>仪器归还情况</span><SelectField aria-label="仪器归还情况" value={form.returned} onValueChange={value=>update('returned',value as LessonFields['returned'])}>{['已全部归还','部分未归还','无需归还'].map(t=><option key={t}>{t}</option>)}</SelectField></label>

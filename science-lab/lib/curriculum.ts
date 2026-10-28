@@ -41,3 +41,25 @@ export function validSelection(grade:string,className:string,topic:string){
  if(!grades.includes(grade as Grade))return false;
  return classOptions[grade as Grade].includes(className)&&curriculum[grade as Grade].some(u=>u.topics.includes(topic));
 }
+
+export type TopicHistoryRecord={
+ className:string;topic:string;date:string;period:string;deleted?:boolean;updatedAt?:string;id?:string;
+};
+export type TopicSuggestion={
+ status:'invalid'|'first'|'next'|'complete'|'unmatched';topic:string;previousTopic:string;
+};
+const periodNumber=(period:string)=>Number(period.match(/\d+/)?.[0]||0);
+
+export function suggestNextTopic(records:readonly TopicHistoryRecord[],grade:string,className:string):TopicSuggestion{
+ if(!grades.includes(grade as Grade)||!classOptions[grade as Grade].includes(className))return {status:'invalid',topic:'',previousTopic:''};
+ const topics=curriculum[grade as Grade].flatMap(unit=>unit.topics);
+ const latest=[...records]
+  .filter(record=>!record.deleted&&record.className===className)
+  .sort((a,b)=>a.date.localeCompare(b.date)||periodNumber(a.period)-periodNumber(b.period)||(a.updatedAt||'').localeCompare(b.updatedAt||'')||(a.id||'').localeCompare(b.id||''))
+  .at(-1);
+ if(!latest)return {status:'first',topic:topics[0]||'',previousTopic:''};
+ const index=topics.indexOf(latest.topic);
+ if(index<0)return {status:'unmatched',topic:'',previousTopic:latest.topic};
+ if(index===topics.length-1)return {status:'complete',topic:'',previousTopic:latest.topic};
+ return {status:'next',topic:topics[index+1],previousTopic:latest.topic};
+}

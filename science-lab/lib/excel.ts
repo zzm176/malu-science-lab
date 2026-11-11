@@ -75,7 +75,9 @@ export function summaryExcel(records:ExportLesson[],school:string){
  const sorted=chronological(records),original=base(summaryTemplate);
  const templateRows=original.match(/<sheetData>([\s\S]*?)<\/sheetData>/)![1];
  const headings=templateRows.match(/<row\b[\s\S]*?<\/row>/g)!.slice(0,3).join('');
- const prototype=templateRows.match(/<row\b(?=[^>]*\br="4")[\s\S]*?<\/row>/)![0];
+ // The embedded template already centers every data style except the long-text
+ // columns (H, I and K). Reuse the matching centered style for all body cells.
+ const prototype=templateRows.match(/<row\b(?=[^>]*\br="4")[\s\S]*?<\/row>/)![0].replace(/(<c\b(?=[^>]*\br="[HIK]4")[^>]*\bs=")11("[^>]*>)/g,(_match,start,end)=>start+'10'+end);
  const widths=[4,8,12,6,7,11,9.5,23,23,10,10,7];
  let rows='',rowNumber=4;
  for(const [i,r] of sorted.entries()){
@@ -112,7 +114,7 @@ export function detailExcel(records:ExportLesson[],school:string){
  const merges=['A1:F1','B3:F3','E4:F4','A4:A10','A11:A14','B5:B10','C5:C10','D5:D10','E5:F10','B11:F14'];
  let rows='',allMerges='',printedPages=0;
  for(const [i,r] of sorted.entries()){
-  const titleText=school+'实验记录单（第'+(i+1)+'课）',title=wrapLines(titleText,32).join('\n');
+  const titleText=school+'实验记录单',title=wrapLines(titleText,32).join('\n');
   const teacher=wrapLines(r.teacher,14).join('\n'),topic=wrapLines(r.topic+'\n实验地点：'+r.room+'；实验类型：'+(r.experimentType||'未标注'),54).join('\n'),className=wrapLines(r.className,11).join('\n');
   const date=r.date+'\n'+r.period;
   const titleHeight=Math.max(34,wrapLines(titleText+'（续页999）',32).length*23+6),metaHeight=Math.max(38,Math.max(teacher.split('\n').length,className.split('\n').length)*15+8),topicHeight=Math.max(38,topic.split('\n').length*15+8);

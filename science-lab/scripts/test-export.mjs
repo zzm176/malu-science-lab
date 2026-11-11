@@ -24,7 +24,10 @@ for(const xml of [s,d])assert.ok(xml.indexOf('第一课')<xml.indexOf('第二课
 assert.match(s,/<c r="C4"[^>]*><v>\d+<\/v><\/c>/);
 assert.match(s,/<c r="G4"[^>]*>.*小组实验/s);
 assert.match(s,/<c r="L4"[^>]*><is><t xml:space="preserve"><\/t>/);
+for(const address of ['H4','I4','K4'])assert.match(s,new RegExp('<c r="'+address+'" s="10"'));
 assert.match(d,/2026-10-22\n第3节/);
+assert.equal((d.match(/测试学校实验记录单（第\d+课）/g)||[]).length,0);
+assert.equal((d.match(/测试学校实验记录单/g)||[]).length,3);
 assert.equal((d.match(/<brk /g)||[]).length,2);
 assert.equal((d.match(/<c\b/g)||[]).length,84*3);
 assert.equal((d.match(/<mergeCell /g)||[]).length,10*3);

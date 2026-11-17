@@ -56,11 +56,15 @@ const full=unzip(summaryExcel([long],'测试学校')).get('xl/worksheets/sheet1.
 const recoveredMaterials=[...full.matchAll(/<c r="I(\d+)"[^>]*><is><t xml:space="preserve">([\s\S]*?)<\/t>/g)].filter(m=>Number(m[1])>=4).map(m=>decode(m[2])).join('');
 assert.equal(recoveredMaterials.replace(/\n/g,''),long.materials.replace(/\n/g,''));
 assert.deepEqual([...unzip(bundle).keys()],['实验室使用登记表.xlsx','实验记录单.xlsx']);
-assert.equal(proposedReceiptDate('2026-10-27'),'2026-10-24');
-assert.equal(proposedReceiptDate('2026-03-01'),'2026-02-26');
+assert.equal(proposedReceiptDate('2026-10-27'),'2026-10-22');
+assert.equal(proposedReceiptDate('2026-03-01'),'2026-02-25');
+assert.equal(proposedReceiptDate('2026-10-09'),'2026-09-29');
+assert.equal(proposedReceiptDate('2026-02-25'),'2026-02-12');
+assert.throws(()=>proposedReceiptDate('2028-01-05'),/法定节假日尚未配置/);
 const notice=noticeDocx({...record,date:'2026-10-27',materials:'烧杯，量筒，塑料瓶，剪刀'},'测试学校');
 const nf=unzip(notice),nx=nf.get('word/document.xml').toString();
-for(const text of ['测试学校科学实验通知单','2026-10-27','2026-10-24（课前三个自然日推算，待核实）','烧杯','量筒','塑料瓶','剪刀'])assert.ok(nx.includes(text));
+for(const text of ['测试学校科学实验通知单','2026-10-27','2026-10-22','烧杯','量筒','塑料瓶','剪刀','☑ 已备齐'])assert.ok(nx.includes(text));
+assert.doesNotMatch(nx,/推算|待核实/);
 assert.doesNotMatch(nx,/\{\{[A-Z0-9]+\}\}/);
 assert.match(nx,/管理员签名/);
 assert.match(nx,/共______组/);

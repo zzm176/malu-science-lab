@@ -61,7 +61,7 @@ function filledDocument(template: string, record: ExportLesson, school: string) 
     DATE: record.date,
     PERIOD: record.period,
     ROOM: record.room,
-    TYPE: record.experimentType || '原记录未标注',
+    TYPE: record.experimentType || '',
     TOPIC: record.topic,
     RECEIVED: proposedReceiptDate(record.date),
   };

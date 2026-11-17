@@ -3,12 +3,13 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
 const root=path.resolve(import.meta.dirname,'..'),out=path.resolve(root,'outputs/print-redesign');await fs.mkdir(out,{recursive:true});
-for(const name of ['excel-templates','excel']){
+for(const name of ['excel-templates','excel','notice-template','notice']){
  const source=await fs.readFile(path.join(root,'lib',name+'.ts'),'utf8');
- const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText.replaceAll("'./excel-templates'","'./excel-templates.mjs'").replaceAll('"./excel-templates"','"./excel-templates.mjs"');
+ const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText.replaceAll("'./excel-templates'","'./excel-templates.mjs'").replaceAll('"./excel-templates"','"./excel-templates.mjs"').replaceAll("'./excel'","'./excel.mjs'").replaceAll("'./notice-template'","'./notice-template.mjs'");
  await fs.writeFile(path.join(out,name+'.mjs'),js);
 }
 const {summaryExcel,detailExcel,exportBundle,unzip}=await import(path.join(out,'excel.mjs'));
+const {noticeDocx,noticeExport,allExport,proposedReceiptDate}=await import(path.join(out,'notice.mjs'));
 const record={id:'qa',owner:'local-qa',teacher:'测试教师',date:'2026-10-26',period:'第2节',grade:'四年级',className:'121班',room:'教室',experimentType:'演示实验',topic:'空气能占据空间吗',materials:'透明杯、水槽、纸巾、吸管',knowledge:'空气具有占据空间的性质。通过对比实验，观察空气与水的位置变化，学习用实验现象支持结论。',observations:'将纸巾放在杯底，杯口向下竖直压入水中，纸巾保持干燥。\n稍微倾斜杯子后，观察到气泡冒出，水进入杯中，纸巾变湿。',conclusion:'杯中的空气占据了空间。空气排出后，水进入原来被空气占据的空间。',feedback:'学生能根据纸巾干湿和气泡现象作出判断，基本掌握对比观察的方法。部分小组重新操作后得到稳定现象。',returned:'已全部归还',damage:'无',version:1,deleted:false,createdAt:'qa',updatedAt:'qa'};
 const rows=[{...record,id:'third',topic:'第三课空气能占据空间吗'},{...record,id:'first',date:'2026-10-22',period:'第3节',topic:'第一课声音是怎样产生的',experimentType:'小组实验',room:'科学实验室',className:'122班'},{...record,id:'second',period:'第1节',topic:'第二课呼吸与健康',className:'123班'}];
 const summary=summaryExcel(rows,'测试学校'),detail=detailExcel(rows,'测试学校'),bundle=exportBundle(rows,'测试学校');
@@ -55,4 +56,18 @@ const full=unzip(summaryExcel([long],'测试学校')).get('xl/worksheets/sheet1.
 const recoveredMaterials=[...full.matchAll(/<c r="I(\d+)"[^>]*><is><t xml:space="preserve">([\s\S]*?)<\/t>/g)].filter(m=>Number(m[1])>=4).map(m=>decode(m[2])).join('');
 assert.equal(recoveredMaterials.replace(/\n/g,''),long.materials.replace(/\n/g,''));
 assert.deepEqual([...unzip(bundle).keys()],['实验室使用登记表.xlsx','实验记录单.xlsx']);
+assert.equal(proposedReceiptDate('2026-10-27'),'2026-10-24');
+assert.equal(proposedReceiptDate('2026-03-01'),'2026-02-26');
+const notice=noticeDocx({...record,date:'2026-10-27',materials:'烧杯，量筒，塑料瓶，剪刀'},'测试学校');
+const nf=unzip(notice),nx=nf.get('word/document.xml').toString();
+for(const text of ['测试学校科学实验通知单','2026-10-27','2026-10-24（课前三个自然日推算，待核实）','烧杯','量筒','塑料瓶','剪刀'])assert.ok(nx.includes(text));
+assert.doesNotMatch(nx,/\{\{[A-Z0-9]+\}\}/);
+assert.match(nx,/管理员签名/);
+assert.match(nx,/共______组/);
+assert.equal(noticeExport([record],'测试学校').subarray(0,2).toString(),'PK');
+const notices=unzip(noticeExport(rows,'测试学校'));
+assert.equal(notices.size,3);
+assert.ok([...notices.keys()].every(name=>name.startsWith('实验通知单/')&&name.endsWith('.docx')));
+const all=unzip(allExport(rows,'测试学校'));
+assert.equal(all.size,5);
 console.log('PASS: single-sheet summary and chronological detail, A4 single-page summary setup, '+pageCount+' long-detail continuation pages, full data, numeric dates, literal strings and bundle.');

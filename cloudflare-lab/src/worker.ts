@@ -3,7 +3,8 @@ import {z} from '../../science-lab/node_modules/zod';
 import {lessonFields,today} from '../../science-lab/lib/lab';
 import {validSelection,inferGrade} from '../../science-lab/lib/curriculum';
 import {conflictMessage} from '../../science-lab/lib/conflicts';
-import {summaryExcel,detailExcel,exportBundle} from '../../science-lab/lib/excel';
+import {summaryExcel,detailExcel} from '../../science-lab/lib/excel';
+import {allExport,noticeExport} from '../../science-lab/lib/notice';
 import {config,records,toLesson,statement,mutate} from './db';
 import {currentUser,createSession,cookieToken,tokenHash,sessionCookie,hashPassword,validPassword,sameOrigin,csrfValid,loginAllowed,type User} from './auth';
 import {renderPages} from './pages';
@@ -44,9 +45,11 @@ async function exportFile(db:D1Database,q:URLSearchParams){
  let rows=await records(db);const ids=q.get('ids')?.split(',');
  rows=rows.filter(r=>(!ids||ids.includes(r.id))&&(!q.get('from')||r.date>=q.get('from')!)&&(!q.get('to')||r.date<=q.get('to')!)&&(!q.get('teacher')||r.teacher===q.get('teacher'))&&(!q.get('className')||r.className===q.get('className'))&&(!q.get('grade')||(r.grade||inferGrade(r.className))===q.get('grade'))&&(!q.get('q')||[r.topic,r.className,r.teacher,r.materials].join(' ').toLowerCase().includes(q.get('q')!.toLowerCase()))).sort((a,b)=>a.date.localeCompare(b.date)||a.period.localeCompare(b.period));
  if(!rows.length)throw new HttpError(400,'所选范围没有记录，请先登记或调整筛选条件。');if(rows.length>500)throw new HttpError(400,'单次最多导出500条，请缩小日期范围。');
- const type=q.get('type')||'bundle';if(!['bundle','summary','detail'].includes(type))throw new HttpError(400,'导出格式无效。');
- const school=(await config(db)).school;const data=type==='summary'?summaryExcel(rows,school):type==='detail'?detailExcel(rows,school):exportBundle(rows,school);
- const name=type==='summary'?'实验室使用登记表.xlsx':type==='detail'?'实验记录单.xlsx':'实验登记材料.zip';return new Response(new Uint8Array(data),{headers:{'Content-Type':type==='bundle'?'application/zip':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(name)}`}});
+ const type=q.get('type')||'bundle';if(!['bundle','summary','detail','notice'].includes(type))throw new HttpError(400,'导出格式无效。');
+ const school=(await config(db)).school;const data=type==='summary'?summaryExcel(rows,school):type==='detail'?detailExcel(rows,school):type==='notice'?noticeExport(rows,school):allExport(rows,school);
+ const name=type==='summary'?'实验室使用登记表.xlsx':type==='detail'?'实验记录单.xlsx':type==='notice'?(rows.length===1?'实验通知单.docx':'实验通知单.zip'):'实验登记材料.zip';
+ const mime=type==='notice'&&rows.length===1?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':type==='notice'||type==='bundle'?'application/zip':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+ return new Response(new Uint8Array(data),{headers:{'Content-Type':mime,'Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(name)}`}});
 }
 async function handle(req:Request,env:Env){
  const url=new URL(req.url),path=url.pathname,method=req.method,db=env.DB;

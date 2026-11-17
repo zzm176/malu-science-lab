@@ -62,7 +62,7 @@ try{
  assert.equal((await post('/api/records',{...protectedRecord,feedback:'越权修改'},teacher,true)).status,403);
  assert.equal((await post('/api/records',{id:protectedRecord.id,version:protectedRecord.version},teacher,true,base,'DELETE')).status,403);
  for(const type of ['summary','detail','notice','bundle']){const exported=await get('/api/export?type='+type+'&ids='+created.id,teacher);assert.equal(exported.status,200);if(type==='notice')assert.match(exported.headers.get('Content-Type'),/wordprocessingml\.document/);const bytes=new Uint8Array(await exported.arrayBuffer());assert.ok(bytes.length>1000);assert.equal(bytes[0],80);assert.equal(bytes[1],75);}
- const manyNotices=await get('/api/export?type=notice&ids='+created.id+','+protectedRecord.id,teacher);assert.equal(manyNotices.status,200);assert.match(manyNotices.headers.get('Content-Type'),/application\/zip/);assert.ok((await manyNotices.arrayBuffer()).byteLength>1000);
+ const manyNotices=await get('/api/export?type=notice&ids='+created.id+','+protectedRecord.id,teacher);assert.equal(manyNotices.status,200);assert.match(manyNotices.headers.get('Content-Type'),/wordprocessingml\.document/);assert.ok((await manyNotices.arrayBuffer()).byteLength>1000);
  assert.equal((await post('/api/records',{id:created.id,version:current.version},teacher,true,base,'DELETE')).status,200);
  assert.equal((await post('/api/records',{id:gradeThree.id,version:gradeThree.version},admin,true,base,'DELETE')).status,200);
  const sessions=await get('/api/lab',teacher);assert.equal(sessions.status,200);

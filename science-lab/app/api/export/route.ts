@@ -17,7 +17,7 @@ export async function GET(req:Request){try{
  const config=await getSettings(db),type=q.get('type')||'bundle';
  if(!['bundle','summary','detail','notice'].includes(type))return Response.json({error:'导出格式无效。'},{status:400});
  const content=type==='summary'?summaryExcel(records,config.school):type==='detail'?detailExcel(records,config.school):type==='notice'?noticeExport(records,config.school):allExport(records,config.school);
- const filename=type==='summary'?'实验室使用登记表.xlsx':type==='detail'?'实验记录单.xlsx':type==='notice'?(records.length===1?'实验通知单.docx':'实验通知单.zip'):'实验登记材料.zip';
- const mime=type==='notice'&&records.length===1?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':type==='notice'||type==='bundle'?'application/zip':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+ const filename=type==='summary'?'实验室使用登记表.xlsx':type==='detail'?'实验记录单.xlsx':type==='notice'?'实验通知单.docx':'实验登记材料.zip';
+ const mime=type==='notice'?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':type==='bundle'?'application/zip':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
  return new Response(new Uint8Array(content),{headers:{'Content-Type':mime,'Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(filename)}`,'Cache-Control':'no-store'}});
 }catch(e){return apiError(e);}}

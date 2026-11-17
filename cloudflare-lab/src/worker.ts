@@ -47,8 +47,8 @@ async function exportFile(db:D1Database,q:URLSearchParams){
  if(!rows.length)throw new HttpError(400,'所选范围没有记录，请先登记或调整筛选条件。');if(rows.length>500)throw new HttpError(400,'单次最多导出500条，请缩小日期范围。');
  const type=q.get('type')||'bundle';if(!['bundle','summary','detail','notice'].includes(type))throw new HttpError(400,'导出格式无效。');
  const school=(await config(db)).school;const data=type==='summary'?summaryExcel(rows,school):type==='detail'?detailExcel(rows,school):type==='notice'?noticeExport(rows,school):allExport(rows,school);
- const name=type==='summary'?'实验室使用登记表.xlsx':type==='detail'?'实验记录单.xlsx':type==='notice'?(rows.length===1?'实验通知单.docx':'实验通知单.zip'):'实验登记材料.zip';
- const mime=type==='notice'&&rows.length===1?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':type==='notice'||type==='bundle'?'application/zip':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+ const name=type==='summary'?'实验室使用登记表.xlsx':type==='detail'?'实验记录单.xlsx':type==='notice'?'实验通知单.docx':'实验登记材料.zip';
+ const mime=type==='notice'?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':type==='bundle'?'application/zip':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
  return new Response(new Uint8Array(data),{headers:{'Content-Type':mime,'Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(name)}`}});
 }
 async function handle(req:Request,env:Env){

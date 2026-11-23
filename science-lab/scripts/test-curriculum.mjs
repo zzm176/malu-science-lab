@@ -6,7 +6,10 @@ const root=path.resolve(import.meta.dirname,'..'),out=path.resolve(root,'outputs
 const source=await fs.readFile(path.join(root,'lib/curriculum.ts'),'utf8');
 await fs.writeFile(path.join(out,'curriculum.mjs'),ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText);
 const {grades,curriculum,classOptions,inferGrade,suggestNextTopic,validSelection}=await import(path.join(out,'curriculum.mjs'));
-assert.deepEqual(grades.map(g=>curriculum[g].flatMap(u=>u.topics).length),[24,24,28,28]);
+assert.deepEqual(grades.map(g=>curriculum[g].flatMap(u=>u.topics).length),[24,24,28,42]);
+assert.equal(curriculum['六年级'][0].name,'第一单元 · 微小世界（五年级）');
+assert.equal(curriculum['六年级'][1].name,'第二单元 · 工具与技术（五年级）');
+assert.equal(new Set(curriculum['六年级'].flatMap(u=>u.topics)).size,42);
 assert.deepEqual(grades.map(g=>classOptions[g].length),[6,6,6,7]);
 for(const g of grades){
  for(const c of classOptions[g])assert.equal(inferGrade(c),g);
@@ -17,6 +20,7 @@ assert.equal(validSelection('三年级','127班','水珠从哪里来'),true);
 assert.equal(validSelection('三年级','127班','空气能占据空间吗'),false);
 assert.equal(validSelection('五年级','115班','光是怎样传播的'),false);
 assert.equal(validSelection('六年级','114班','光是怎样传播的'),true);
+assert.equal(validSelection('六年级','114班','研究放大镜'),true);
 assert.equal(inferGrade('历史测试班'),'');
 const history=[
  {id:'newer-update-but-old-class',className:'122班',date:'2026-10-28',period:'第8节',topic:'保护听力',updatedAt:'2099'},
@@ -30,4 +34,8 @@ assert.deepEqual(suggestNextTopic([{className:'121班',date:'2026-10-27',period:
 assert.deepEqual(suggestNextTopic([{className:'121班',date:'2026-10-27',period:'第1节',topic:'保护听力'}],'四年级','121班'),{status:'complete',topic:'',previousTopic:'保护听力'});
 assert.deepEqual(suggestNextTopic([{className:'121班',date:'2026-10-27',period:'第1节',topic:'旧教材课题'}],'四年级','121班'),{status:'unmatched',topic:'',previousTopic:'旧教材课题'});
 assert.equal(suggestNextTopic(history,'四年级','108班').status,'invalid');
-console.log('PASS: 104 verified textbook topics, 25 grade-linked classes, grade boundaries, invalid cross-grade selections and class-history next-topic suggestions.');
+assert.deepEqual(suggestNextTopic([],'六年级','108班'),{status:'first',topic:'研究放大镜',previousTopic:''});
+assert.deepEqual(suggestNextTopic([{className:'108班',date:'2026-11-01',period:'第1节',topic:'微生物与人类'}],'六年级','108班'),{status:'next',topic:'各种各样的工具',previousTopic:'微生物与人类'});
+assert.deepEqual(suggestNextTopic([{className:'108班',date:'2026-11-01',period:'第1节',topic:'社会发展与工具和技术'}],'六年级','108班'),{status:'next',topic:'生长发育的信息',previousTopic:'社会发展与工具和技术'});
+assert.deepEqual(suggestNextTopic([{className:'108班',date:'2026-11-01',period:'第1节',topic:'生长发育的信息'}],'六年级','108班'),{status:'next',topic:'食物中的营养',previousTopic:'生长发育的信息'});
+console.log('PASS: 118 grade-linked textbook topics, 25 classes, grade boundaries, invalid cross-grade selections and class-history next-topic suggestions.');

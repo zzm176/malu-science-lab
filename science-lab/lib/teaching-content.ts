@@ -118,6 +118,13 @@ export const teachingContent:Record<Grade,Record<string,TeachingContent>>={
   '时间与变化':entry('许多变化需要通过时间顺序、持续时长或周期进行描述，计时工具帮助人们比较和记录变化。','准确记录时间有助于认识变化过程，有规律的变化也可以反过来帮助计量时间。'),
  },
 };
+// 六年级实际教学在原六年级课程前沿用五年级第一、二单元；
+// 共用同一份参考内容，避免以后两处知识点和结论产生偏差。
+const reusedFifthGradeTopics=[
+ '研究放大镜','怎样放得更大','用简易显微镜观察','用光学显微镜观察','观察细胞','观察水中的微小生物','微生物与人类',
+ '各种各样的工具','独轮车省力的秘密','制作独轮车','巧用斜面','妙用滑轮','给小车安装方向盘','社会发展与工具和技术',
+] as const;
+for(const topic of reusedFifthGradeTopics)teachingContent['六年级'][topic]=teachingContent['五年级'][topic];
 export function getTeachingContent(grade:string,topic:string):TeachingContent|null{
  return teachingContent[grade as Grade]?.[topic]||null;
 }

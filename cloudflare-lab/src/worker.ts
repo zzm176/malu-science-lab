@@ -5,6 +5,7 @@ import {validSelection,inferGrade} from '../../science-lab/lib/curriculum';
 import {conflictMessage} from '../../science-lab/lib/conflicts';
 import {summaryExcel,detailExcel} from '../../science-lab/lib/excel';
 import {allExport,noticeExport} from '../../science-lab/lib/notice';
+import {equipmentNoticeIds} from '../../science-lab/lib/equipment-loans';
 import {config,records,toLesson,statement,mutate} from './db';
 import {currentUser,createSession,cookieToken,tokenHash,sessionCookie,hashPassword,validPassword,sameOrigin,csrfValid,loginAllowed,type User} from './auth';
 import {renderPages} from './pages';
@@ -25,7 +26,14 @@ const audit=(db:D1Database,id:string,u:User,action:string,snapshot:unknown)=>sta
 async function saveRecord(db:D1Database,u:User,raw:unknown){
  const parsed=recordInput.safeParse(raw);
  if(!parsed.success){const fields:Record<string,string>={observations:'实验现象与数据记录',feedback:'实验效果与学习反馈',experimentType:'实验类型'};const issues=parsed.error.issues.filter(i=>fields[String(i.path[0])]);throw new HttpError(400,issues.length?issues.map(i=>i.code==='too_big'?`${fields[String(i.path[0])]}不能超过2400字。`:`请填写${fields[String(i.path[0])]}。`).join(''):'请完整填写日期、教师、节次、班级和课题，并检查文字长度。');}
- const {id:existingId,version,...data}=parsed.data;
+ const {id:existingId,version,equipmentSource,...fields}=parsed.data;
+ if(!equipmentSource)throw new HttpError(400,'请选择实验器材来源。');
+ if(equipmentSource==='仪器室'&&fields.returned==='无需归还')throw new HttpError(400,'请按实际借用情况选择仪器归还状态。');
+ const data={...fields,equipmentSource};
+ if(equipmentSource==='自己准备'){
+  data.returned='无需归还';
+  data.damage='无';
+ }
  if(data.date>today())throw new HttpError(400,'请在实际完成上课后登记，上课日期不能晚于今天。');
  const c=await config(db);if(!c.teachers.includes(data.teacher)||(data.room!=='教室'&&!c.rooms.includes(data.room)))throw new HttpError(400,'教师或实验室已变更，请刷新后重新选择。');
  const id=existingId||randomUUID();const old=existingId?toLesson(await statement(db,'SELECT * FROM lessons WHERE id=?',id).first()):null;
@@ -37,16 +45,20 @@ async function saveRecord(db:D1Database,u:User,raw:unknown){
  const conflict=toLesson(await statement(db,'SELECT * FROM lessons WHERE deleted=0 AND date=? AND period=? AND id<>? AND ((room=? AND room<>?) OR teacher=? OR class_name=?) LIMIT 1',data.date,data.period,id,data.room,'教室',data.teacher,data.className).first());
  if(conflict)throw new HttpError(409,conflictMessage(data,conflict));
  const now=new Date().toISOString();const record={...data,id,owner:old?.owner||u.id,version:(old?.version||0)+1,deleted:false,createdAt:old?.createdAt||now,updatedAt:now};
- const write=old?statement(db,'UPDATE lessons SET teacher=?,date=?,period=?,class_name=?,grade=?,room=?,topic=?,materials=?,knowledge=?,observations=?,conclusion=?,feedback=?,returned=?,damage=?,experiment_type=?,version=?,updated_at=? WHERE id=? AND version=? AND deleted=0',data.teacher,data.date,data.period,data.className,data.grade,data.room,data.topic,data.materials,data.knowledge,data.observations,data.conclusion,data.feedback,data.returned,data.damage,data.experimentType,record.version,now,id,version):statement(db,'INSERT INTO lessons(id,owner,teacher,date,period,class_name,grade,room,topic,materials,knowledge,observations,conclusion,feedback,returned,damage,version,deleted,created_at,updated_at,experiment_type) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',id,u.id,data.teacher,data.date,data.period,data.className,data.grade,data.room,data.topic,data.materials,data.knowledge,data.observations,data.conclusion,data.feedback,data.returned,data.damage,1,0,now,now,data.experimentType);
+ const write=old?statement(db,'UPDATE lessons SET teacher=?,date=?,period=?,class_name=?,grade=?,room=?,topic=?,materials=?,knowledge=?,observations=?,conclusion=?,feedback=?,returned=?,damage=?,experiment_type=?,equipment_source=?,version=?,updated_at=? WHERE id=? AND version=? AND deleted=0',data.teacher,data.date,data.period,data.className,data.grade,data.room,data.topic,data.materials,data.knowledge,data.observations,data.conclusion,data.feedback,data.returned,data.damage,data.experimentType,data.equipmentSource,record.version,now,id,version):statement(db,'INSERT INTO lessons(id,owner,teacher,date,period,class_name,grade,room,topic,materials,knowledge,observations,conclusion,feedback,returned,damage,version,deleted,created_at,updated_at,experiment_type,equipment_source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',id,u.id,data.teacher,data.date,data.period,data.className,data.grade,data.room,data.topic,data.materials,data.knowledge,data.observations,data.conclusion,data.feedback,data.returned,data.damage,1,0,now,now,data.experimentType,data.equipmentSource);
  await mutate(db,write,audit(db,id,u,old?'修改':'新建',old||record));return record;
 }
 async function deleteRecord(db:D1Database,u:User,raw:unknown){const parsed=z.object({id:z.string().uuid(),version:z.number().int().positive()}).safeParse(raw);if(!parsed.success)throw new HttpError(400,'请求无效。');const old=toLesson(await statement(db,'SELECT * FROM lessons WHERE id=?',parsed.data.id).first());if(!old||old.deleted)throw new HttpError(404,'记录已不存在。');if(old.owner!==u.id&&u.role!=='admin')throw new HttpError(403,'只能删除自己登记的记录。');if(old.version!==parsed.data.version)throw new HttpError(409,'记录已更新，请刷新后重试。');await mutate(db,statement(db,'UPDATE lessons SET deleted=1,version=version+1,updated_at=? WHERE id=? AND version=? AND deleted=0',new Date().toISOString(),old.id,parsed.data.version),audit(db,old.id,u,'删除',old));}
 async function exportFile(db:D1Database,q:URLSearchParams){
- let rows=await records(db);const ids=q.get('ids')?.split(',');
+ const history=await records(db);let rows=history;const ids=q.get('ids')?.split(',');
  rows=rows.filter(r=>(!ids||ids.includes(r.id))&&(!q.get('from')||r.date>=q.get('from')!)&&(!q.get('to')||r.date<=q.get('to')!)&&(!q.get('teacher')||r.teacher===q.get('teacher'))&&(!q.get('className')||r.className===q.get('className'))&&(!q.get('grade')||(r.grade||inferGrade(r.className))===q.get('grade'))&&(!q.get('q')||[r.topic,r.className,r.teacher,r.materials].join(' ').toLowerCase().includes(q.get('q')!.toLowerCase()))).sort((a,b)=>a.date.localeCompare(b.date)||a.period.localeCompare(b.period));
- if(!rows.length)throw new HttpError(400,'所选范围没有记录，请先登记或调整筛选条件。');if(rows.length>500)throw new HttpError(400,'单次最多导出500条，请缩小日期范围。');
+ if(!rows.length)throw new HttpError(400,'所选范围没有记录，请先登记或调整筛选条件。');
  const type=q.get('type')||'bundle';if(!['bundle','summary','detail','notice'].includes(type))throw new HttpError(400,'导出格式无效。');
- const school=(await config(db)).school;const data=type==='summary'?summaryExcel(rows,school):type==='detail'?detailExcel(rows,school):type==='notice'?noticeExport(rows,school):allExport(rows,school);
+ const noticeIds=type==='notice'||type==='bundle'?equipmentNoticeIds(history):new Set<string>();
+ const noticeRows=rows.filter(row=>noticeIds.has(row.id));
+ if(type==='notice'&&!noticeRows.length)throw new HttpError(400,'所选范围没有首次借用器材的登记。请核对器材来源，或将首次借用的课程纳入导出范围。');
+ if((type==='notice'?noticeRows:rows).length>500)throw new HttpError(400,'单次最多导出500条，请缩小日期范围。');
+ const school=(await config(db)).school;const data=type==='summary'?summaryExcel(rows,school):type==='detail'?detailExcel(rows,school):type==='notice'?noticeExport(noticeRows,school):allExport(rows,school,noticeRows);
  const name=type==='summary'?'实验室使用登记表.xlsx':type==='detail'?'实验记录单.xlsx':type==='notice'?'实验通知单.docx':'实验登记材料.zip';
  const mime=type==='notice'?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':type==='bundle'?'application/zip':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
  return new Response(new Uint8Array(data),{headers:{'Content-Type':mime,'Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(name)}`}});
@@ -97,7 +109,7 @@ async function handle(req:Request,env:Env){
  }
  if(path.startsWith('/api/')){
   const user=requireUser(u);if(['POST','DELETE'].includes(method)&&!sameOrigin(req))throw new HttpError(403,'没有操作权限。');
-  if(path==='/api/lab'&&method==='GET')return json({records:await records(db),config:await config(db),user:{id:user.id,name:user.name,isAdmin:user.role==='admin'}});
+  if(path==='/api/lab'&&method==='GET')return json({records:await records(db),config:await config(db),equipmentLoans:true,user:{id:user.id,name:user.name,isAdmin:user.role==='admin'}});
   if(path==='/api/records'&&method==='POST')return json({record:await saveRecord(db,user,await input(req))});
   if(path==='/api/records'&&method==='DELETE'){await deleteRecord(db,user,await input(req));return json({ok:true});}
   if(path==='/api/settings'&&method==='POST'){requireAdmin(user);const parsed=settingsInput.safeParse(await input(req));if(!parsed.success)throw new HttpError(400,'请填写学校名称、五位不重名的教师和至少一间实验室。');await statement(db,'INSERT OR REPLACE INTO settings VALUES(?,?)','config',JSON.stringify(parsed.data)).run();return json({ok:true});}

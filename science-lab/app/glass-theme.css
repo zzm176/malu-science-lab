@@ -32,6 +32,12 @@ body {
 .course-date th {background: #f2f6eddf;}
 .export-files {background: #ffffff60;}
 .course-detail-actions {background: #ffffffed;}
+.fields.equipment-fields {margin-bottom: 0;}
+.equipment-fields label>span, .equipment-fields .field-note {font-size: 14px;}
+.equipment-fields .field-note {margin-top: -8px;}
+@media (max-width: 760px) {
+  .equipment-fields.three > label:last-of-type {grid-column: 1 / -1;}
+}
 
 /* More opaque fields and menus keep text and validation messages sharp. */
 input, select, textarea, .lab-select {background-color: #fffffff0; box-shadow: inset 0 1px 2px #28432e04;}

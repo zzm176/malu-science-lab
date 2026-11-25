@@ -1,6 +1,8 @@
 import { z } from 'zod';
 export const periods=['第1节','第2节','第3节','第4节','第5节','第6节','第7节','第8节'];
 export const experimentTypes=['演示实验','小组实验'] as const;
+export const equipmentSources=['仪器室','自己准备'] as const;
+export const equipmentReturnStatuses=['已全部归还','暂未归还','部分未归还'] as const;
 export const defaults={school:'马路镇中心校本部',teachers:['教师1','教师2','教师3','教师4','教师5'],rooms:['科学实验室']};
 export const lessonFields=z.object({
   grade:z.enum(['三年级','四年级','五年级','六年级','']).default(''),
@@ -11,7 +13,8 @@ export const lessonFields=z.object({
   experimentType:z.enum(['演示实验','小组实验','']).default('').refine((v):boolean=>v!=='','请选择实验类型。'),
   materials:z.string().trim().max(1800),knowledge:z.string().trim().max(1800),observations:z.string().trim().min(1,'请填写实验现象与数据记录。').max(2400),
   conclusion:z.string().trim().max(1800),feedback:z.string().trim().min(1,'请填写实验效果与学习反馈。').max(2400),
-  returned:z.enum(['已全部归还','部分未归还','无需归还']),damage:z.string().trim().min(1).max(800),
+  equipmentSource:z.enum([...equipmentSources,'']).optional(),
+  returned:z.enum([...equipmentReturnStatuses,'无需归还']),damage:z.string().trim().min(1).max(800),
 });
 export type LessonFields=z.infer<typeof lessonFields>;
 export type Lesson=LessonFields&{id:string;owner:string;version:number;createdAt:string;updatedAt:string;deleted:boolean};

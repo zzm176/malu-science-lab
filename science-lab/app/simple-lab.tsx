@@ -1,15 +1,16 @@
 'use client';
-import { useEffect,useRef,useState,type FormEvent,type ReactNode } from 'react';
+import { useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode } from 'react';
 import SelectField from './select-field';
 import { FlaskConical,ClipboardPen,Download,Cloud,Check,ChevronRight,FileSpreadsheet,RefreshCw,X,Pencil,Trash2,AlertCircle,LogOut,CalendarDays } from 'lucide-react';
-import { defaults,periods,experimentTypes,today,type Lesson,type LessonFields,type Settings } from '@/lib/lab';
+import { defaults,periods,experimentTypes,equipmentSources,equipmentReturnStatuses,today,type Lesson,type LessonFields,type Settings } from '@/lib/lab';
+import { equipmentNoticeIds } from '@/lib/equipment-loans';
 import { grades,curriculum,classOptions,inferGrade,suggestNextTopic,validSelection,type Grade,type TopicSuggestion } from '@/lib/curriculum';
 import { selectTopic,fillMissingTeaching,getTeachingContent } from '@/lib/teaching-content';
 import { slotConflicts } from '@/lib/conflicts';
 import CourseRecords,{CourseDetail} from './course-records';
 type View='register'|'courses'|'export';
 type User={id:string;name:string;isAdmin:boolean};
-type Data={records:Lesson[];config:Settings;user:User};
+type Data={records:Lesson[];config:Settings;user:User;equipmentLoans?:boolean};
 type Filters={grade:string;className:string;teacher:string;from:string;to:string};
 const emptyFilters:Filters={grade:'',className:'',teacher:'',from:'',to:''};
 function blankForm(config:Settings,teacher='',grade:Grade|''=''):LessonFields{
@@ -34,6 +35,12 @@ export default function SimpleLab(){
  const [draftReady,setDraftReady]=useState(false),[restored,setRestored]=useState(false),[dirty,setDirty]=useState(false);
  const formRef=useRef<HTMLFormElement>(null),firstLoad=useRef(true),restoredFor=useRef('');
  const config=data?.config||defaults,records=data?.records||[];
+ const equipmentLoans=!!data?.equipmentLoans;
+ const selfPrepared=form.equipmentSource==='自己准备';
+ const returnOptions=equipmentLoans
+  ? selfPrepared?['无需归还']:form.equipmentSource?equipmentReturnStatuses:[...equipmentReturnStatuses,'无需归还']
+  : ['已全部归还','部分未归还','无需归还'];
+ const noticeIds=useMemo(()=>data?.equipmentLoans?equipmentNoticeIds(data.records):null,[data]);
  const detailRecord=records.find(r=>r.id===openCourse);
  function switchView(next:View){setView(next);if(window.location.hash!==`#${next}`)window.history.pushState(null,'',`#${next}`);}
  useEffect(()=>{const readView=()=>{const hash=window.location.hash.slice(1);setView(hash==='courses'||hash==='export'?hash:'register');};readView();window.addEventListener('hashchange',readView);return()=>window.removeEventListener('hashchange',readView);},[]);
@@ -54,6 +61,16 @@ export default function SimpleLab(){
  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(''),5000);return()=>clearTimeout(timer);},[toast]);
  const notify=(text:string)=>setToast(text);
  function update<K extends keyof LessonFields>(field:K,value:LessonFields[K]){setDirty(true);setForm(f=>({...f,[field]:value}));setFormError('');}
+ function changeEquipmentSource(equipmentSource: NonNullable<LessonFields['equipmentSource']>){
+  setDirty(true);
+  setFormError('');
+  setForm(previous=>({
+   ...previous,
+   equipmentSource,
+   returned:equipmentSource==='自己准备'?'无需归还':previous.returned==='无需归还'?'已全部归还':previous.returned,
+   damage:equipmentSource==='自己准备'?'无':previous.damage,
+  }));
+ }
  function changeGrade(value:string){setDirty(true);setTopicProgressNote('');setForm(f=>({...f,grade:value as Grade|'',className:'',topic:'',knowledge:'',conclusion:''}));setFormError('');}
  function progressMessage(className:string,suggestion:TopicSuggestion){
   if(suggestion.status==='first')return `${className}暂无历史登记，已自动选择本册第一课“${suggestion.topic}”。`;
@@ -79,6 +96,11 @@ export default function SimpleLab(){
   if(!form.room){setFormError('请选择上课地点：实验室或教室。');formRef.current?.querySelector<HTMLButtonElement>('[aria-label="实验地点"]')?.focus();return;}
   const unchangedLegacy=editing&&!editing.grade&&!form.grade&&form.className===editing.className&&form.topic===editing.topic;
   if(!unchangedLegacy&&!validSelection(form.grade,form.className,form.topic)){setFormError('请选择年级，再选择对应的班级和实验课题。');return;}
+  if(equipmentLoans&&!form.equipmentSource){
+   setFormError('请选择实验器材来源。');
+   formRef.current?.querySelector<HTMLButtonElement>('[aria-label="实验器材来源"]')?.focus();
+   return;
+  }
   if(!form.damage.trim()){setFormError('请填写设备损耗情况，无损耗请填“无”。');return;}
   if(!experimentTypes.includes(form.experimentType as typeof experimentTypes[number])){setFormError('请选择实验类型：演示实验或小组实验。');formRef.current?.querySelector<HTMLButtonElement>('[aria-label="实验类型"]')?.focus();return;}
   const missing=(['observations','feedback'] as const).find(key=>!form[key].trim());
@@ -96,6 +118,8 @@ export default function SimpleLab(){
  const legacyClass=!!editing&&!!form.className&&(!selectedGrade||!classOptions[selectedGrade]?.includes(form.className));
  const legacyTopic=!!editing&&!!form.topic&&(!selectedGrade||!curriculum[selectedGrade]?.some(u=>u.topics.includes(form.topic)));
  const selectedRecords=records.filter(r=>(!filters.grade||(r.grade||inferGrade(r.className))===filters.grade)&&(!filters.className||r.className===filters.className)&&(!filters.teacher||r.teacher===filters.teacher)&&(!filters.from||r.date>=filters.from)&&(!filters.to||r.date<=filters.to));
+ const selectedNoticeCount=noticeIds?selectedRecords.filter(record=>noticeIds.has(record.id)).length:selectedRecords.length;
+ const unclassifiedCount=equipmentLoans?selectedRecords.filter(record=>!record.equipmentSource).length:0;
  function filter<K extends keyof Filters>(key:K,value:Filters[K]){setFilters(f=>({...f,[key]:value,...(key==='grade'?{className:''}:{})}));}
  const exportClasses=filters.grade?classOptions[filters.grade as Grade]:grades.flatMap(g=>classOptions[g]);
  const oldClasses=[...new Set(records.map(r=>r.className))].filter(c=>!grades.some(g=>classOptions[g].includes(c)));
@@ -133,8 +157,14 @@ export default function SimpleLab(){
     <label className="span-two"><span>实验课题 <em>*</em></span><SelectField aria-label="实验课题" aria-describedby={topicProgressNote?'topic-progress-note':undefined} required disabled={!selectedGrade&&!legacyTopic} value={form.topic} onValueChange={value=>changeTopic(value)}><option value="">{selectedGrade?'请选择本次上课课题':'请先选择年级'}</option>{selectedGrade&&curriculum[selectedGrade].map(unit=><optgroup key={unit.name} label={unit.name}>{unit.topics.map((topic,i)=><option key={topic} value={topic}>{i+1}. {topic}</option>)}</optgroup>)}{legacyTopic&&<option value={form.topic}>{form.topic}（原登记）</option>}</SelectField><small className="field-note" id={topicProgressNote?'topic-progress-note':undefined} aria-live="polite">{topicProgressNote|| (selectedGrade?`${selectedGrade} · ${curriculum[selectedGrade].reduce((n,u)=>n+u.topics.length,0)}个课题，按课本单元排列`:'选择年级后，班级和课题会自动对应。')}</small></label>
     {form.topic&&<section className="teaching-content span-two"><div className="teaching-heading"><h3>课题知识点与结论</h3><span>{getTeachingContent(form.grade,form.topic)?'自动带出 · 可修改':'按实际教学填写'}</span></div><p>以下为课题参考内容，请按实际教学调整。更换课题会更新这两项内容。</p><label><span>实验核心知识点</span><textarea aria-label="实验核心知识点" rows={2} maxLength={1800} value={form.knowledge} placeholder="填写本次教学的核心知识点" onChange={e=>update('knowledge',e.target.value)}/></label><label><span>实验结论</span><textarea aria-label="实验结论" rows={2} maxLength={1800} value={form.conclusion} placeholder="根据本次教学填写结论" onChange={e=>update('conclusion',e.target.value)}/></label></section>}
     <label className="span-two"><span>使用仪器及器材</span><textarea aria-label="使用仪器及器材" maxLength={1800} rows={2} placeholder="填写本次实际使用的器材，例如：烧杯、量筒、温度计" value={form.materials} onChange={e=>update('materials',e.target.value)}/></label>
-    <label><span>仪器归还情况</span><SelectField aria-label="仪器归还情况" value={form.returned} onValueChange={value=>update('returned',value as LessonFields['returned'])}>{['已全部归还','部分未归还','无需归还'].map(t=><option key={t}>{t}</option>)}</SelectField></label>
-    <label><span>设备损耗情况</span><input aria-label="设备损耗情况" maxLength={800} value={form.damage} onChange={e=>update('damage',e.target.value)} placeholder="无损耗请填“无”"/></label>
+    <div className={`span-two fields ${equipmentLoans?'three':'two'} equipment-fields`}>
+     {equipmentLoans&&<label><span>实验器材来源 <em>*</em></span><SelectField aria-label="实验器材来源" required value={form.equipmentSource||''} onValueChange={value=>changeEquipmentSource(value as NonNullable<LessonFields['equipmentSource']>)}><option value="">请选择器材来源</option>{equipmentSources.map(source=><option key={source}>{source}</option>)}</SelectField></label>}
+     <label><span>仪器归还情况</span><SelectField aria-label="仪器归还情况" disabled={equipmentLoans&&selfPrepared} value={form.returned} onValueChange={value=>update('returned',value as LessonFields['returned'])}>
+      {returnOptions.map(status=><option key={status}>{status}</option>)}
+     </SelectField></label>
+     <label><span>设备损耗情况</span><input aria-label="设备损耗情况" readOnly={equipmentLoans&&selfPrepared} maxLength={800} value={form.damage} onChange={e=>update('damage',e.target.value)} placeholder="无损耗请填“无”"/></label>
+     {equipmentLoans&&form.equipmentSource==='仪器室'&&<small className="field-note span-two">同一套器材还要给其他班使用时，选“暂未归还”。归还后，把最后一次使用的登记标为“已全部归还”。</small>}
+    </div>
    </div>
    <section className="experiment-results" aria-labelledby="experiment-results-heading"><div className="results-heading"><h3 id="experiment-results-heading">实验数据与反馈</h3><span>两项必填</span></div><p>请按本次课堂实际情况填写。没有测量数值时，可记录观察到的实验现象。</p>{([['observations','实验现象与数据记录','本次实际观察到的现象和测量数据。'],['feedback','实验效果与学习反馈','学生的学习情况和教学反馈。']] as const).map(([key,label,placeholder])=><label key={key} htmlFor={`lesson-${key}`}><span>{label} <em>*</em></span><textarea id={`lesson-${key}`} name={key} aria-label={label} required aria-invalid={attemptedSave&&!form[key].trim()} aria-describedby={attemptedSave&&!form[key].trim()?`${key}-error`:undefined} rows={3} maxLength={2400} value={form[key]} placeholder={placeholder} onChange={e=>update(key,e.target.value)}/>{attemptedSave&&!form[key].trim()&&<p className="field-error" id={`${key}-error`}>请填写{label}。</p>}</label>)}</section>
    {formError&&<div className="alert" role="alert"><AlertCircle size={17}/>{formError}</div>}
@@ -143,10 +173,13 @@ export default function SimpleLab(){
   <div className="card courses-entry"><div><h2>已登记 {records.length} 堂课程</h2><p>按日期查看课程，查找或补充实验记录。</p></div><button className="button secondary" onClick={()=>switchView('courses')}>查看已登记课程<ChevronRight size={16}/></button></div>
   </>:view==='courses'?<CourseRecords records={records} config={config} onOpen={setOpenCourse} onRegister={()=>switchView('register')}/>:<>
    <section className="card export-card"><div className="card-heading"><h2>选择导出范围</h2><button className="text-button" onClick={()=>setFilters(emptyFilters)}>重置筛选</button></div><div className="fields three"><label><span>年级</span><SelectField aria-label="导出年级" value={filters.grade} onValueChange={value=>filter('grade',value)}><option value="">全部年级</option>{grades.map(g=><option key={g}>{g}</option>)}</SelectField></label><label><span>班级</span><SelectField aria-label="导出班级" value={filters.className} onValueChange={value=>filter('className',value)}><option value="">全部班级</option>{exportClasses.map(c=><option key={c}>{c}</option>)}{!filters.grade&&oldClasses.length>0&&<optgroup label="历史登记班级">{oldClasses.map(c=><option key={c}>{c}</option>)}</optgroup>}</SelectField></label><label><span>教师</span><SelectField aria-label="导出教师" value={filters.teacher} onValueChange={value=>filter('teacher',value)}><option value="">全部教师</option>{[...new Set([...config.teachers,...records.map(r=>r.teacher)])].map(t=><option key={t}>{t}</option>)}</SelectField></label></div><div className="fields two"><label><span>开始日期</span><input aria-label="开始日期" type="date" value={filters.from} onChange={e=>filter('from',e.target.value)}/></label><label><span>结束日期</span><input aria-label="结束日期" type="date" min={filters.from} value={filters.to} onChange={e=>filter('to',e.target.value)}/></label></div><div className="range-count">当前范围共 <strong>{selectedRecords.length}</strong> 条登记<span>不选日期即导出全部时间</span></div>
-    <div className="export-files"><div className="export-file"><span className="file-icon"><FileSpreadsheet size={24}/></span><div><h3>实验室使用登记表</h3><p>教师、日期、班级、课题及器材情况</p><small>地点、类型合并 · A4横向一页</small></div><button className="button secondary" disabled={!!exporting||!selectedRecords.length} onClick={()=>exportFile('summary')}><Download size={15}/>{exporting==='summary'?'生成中…':'导出'}</button></div><div className="export-file"><span className="file-icon warm"><ClipboardPen size={24}/></span><div><h3>实验记录单</h3><p>实验知识点、现象、结论及学习反馈</p><small>所有课程同一工作表 · 按时间连续打印</small></div><button className="button secondary" disabled={!!exporting||!selectedRecords.length} onClick={()=>exportFile('detail')}><Download size={15}/>{exporting==='detail'?'生成中…':'导出'}</button></div><div className="export-file"><span className="file-icon warm"><ClipboardPen size={24}/></span><div><h3>实验通知单</h3><p>每条实验记录对应一张课前器材准备通知单</p><small>竖版 Word · 接收日期按课前第三个工作日填写</small></div><button className="button secondary" disabled={!!exporting||!selectedRecords.length} onClick={()=>exportFile('notice')}><Download size={15}/>{exporting==='notice'?'生成中…':'导出'}</button></div></div>
+    <div className="export-files"><div className="export-file"><span className="file-icon"><FileSpreadsheet size={24}/></span><div><h3>实验室使用登记表</h3><p>教师、日期、班级、课题及器材情况</p><small>地点、类型合并 · A4横向一页</small></div><button className="button secondary" disabled={!!exporting||!selectedRecords.length} onClick={()=>exportFile('summary')}><Download size={15}/>{exporting==='summary'?'生成中…':'导出'}</button></div><div className="export-file"><span className="file-icon warm"><ClipboardPen size={24}/></span><div><h3>实验记录单</h3><p>实验知识点、现象、结论及学习反馈</p><small>所有课程同一工作表 · 按时间连续打印</small></div><button className="button secondary" disabled={!!exporting||!selectedRecords.length} onClick={()=>exportFile('detail')}><Download size={15}/>{exporting==='detail'?'生成中…':'导出'}</button></div>
+     <div className="export-file"><span className="file-icon warm"><ClipboardPen size={24}/></span><div><h3>实验通知单</h3><p>{equipmentLoans?`当前范围可导出 ${selectedNoticeCount} 张借用通知单`:'每条实验记录对应一张课前器材准备通知单'}</p><small>竖版 Word · 接收日期按课前第三个工作日填写</small></div><button className="button secondary" disabled={!!exporting||!selectedNoticeCount} onClick={()=>exportFile('notice')}><Download size={15}/>{exporting==='notice'?'生成中…':'导出'}</button></div>
+    </div>
+    {equipmentLoans&&<p className="export-note">每次仪器室借用只在首次使用的课程出单。筛选时请纳入该课程。{unclassifiedCount>0&&`当前有 ${unclassifiedCount} 条旧登记待补器材来源，补填为仪器室后会参与出单判断。`}</p>}
     {!selectedRecords.length&&<p className="no-records">当前范围没有登记，请先登记或调整筛选条件。</p>}
-    <div className="export-bottom"><p>也可以把两份 Excel 和一份合并的实验通知单一起下载。</p><button className="button primary" disabled={!!exporting||!selectedRecords.length} onClick={()=>exportFile('bundle')}><Download size={17}/>{exporting==='bundle'?'正在打包…':'全部材料打包导出'}</button></div>
-   </section><p className="export-note">实验通知单按时间顺序合并在一个 Word 文件中，每条记录从新的一页开始，可连续打印。接收日期往前数三个工作日，跳过周末和国家法定节假日。分组、器材数量及签名留待填写。单次最多500条。</p>
+    <div className="export-bottom"><p>{selectedNoticeCount?'两份 Excel 和一份合并的实验通知单一起下载。':'当前范围的两份 Excel 一起下载。'}</p><button className="button primary" disabled={!!exporting||!selectedRecords.length} onClick={()=>exportFile('bundle')}><Download size={17}/>{exporting==='bundle'?'正在打包…':'全部材料打包导出'}</button></div>
+   </section><p className="export-note">实验通知单按时间顺序合并在一个 Word 文件中，每张通知单单独成页。接收日期往前数三个工作日，跳过周末和国家法定节假日。分组、器材数量及签名留待填写。单次最多500条。</p>
   </>}
   <footer><span>{config.school} · 科学实验室</span><a href="/signout-with-chatgpt?return_to=%2F" target="_top"><LogOut size={13}/>退出登录</a></footer>
   </>}

@@ -98,10 +98,11 @@ export function noticeExport(records: ExportLesson[], school: string) {
 
 export function noticeDocx(record: ExportLesson, school: string) { return noticeExport([record], school); }
 
-export function allExport(records: ExportLesson[], school: string) {
-  return zip(new Map([
+export function allExport(records: ExportLesson[], school: string, noticeRecords = records) {
+  const files = new Map([
     ['实验室使用登记表.xlsx', summaryExcel(records, school)],
     ['实验记录单.xlsx', detailExcel(records, school)],
-    ['实验通知单.docx', noticeExport(records, school)],
-  ]));
+  ]);
+  if (noticeRecords.length) files.set('实验通知单.docx', noticeExport(noticeRecords, school));
+  return zip(files);
 }

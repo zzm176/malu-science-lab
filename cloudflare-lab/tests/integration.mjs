@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {writeFile} from 'node:fs/promises';
+import {unzipSync,strFromU8} from '../../science-lab/node_modules/fflate/esm/index.mjs';
 const base='http://127.0.0.1:18082';
 const cookie=res=>res.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ');
 async function get(path,c=''){return fetch(base+path,{headers:{Cookie:c},redirect:'manual'});}
@@ -31,7 +33,10 @@ try{
  const tChange=await post('/account',{csrf:await csrf('/account',teacher),current_password:userData.password,new_password:newPassword,confirm_password:newPassword},teacher);teacher=cookie(tChange);assert.equal(tChange.status,303);
  assert.equal((await get('/users',teacher)).status,403);
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date());
- const record={teacher:lab.config.teachers[0],date:day,period:'第8节',grade:'四年级',className:'121班',room:lab.config.rooms[0],experimentType:'小组实验',topic:'空气能占据空间吗',materials:'杯、水槽、纸巾',knowledge:'空气占据空间',observations:'纸巾未湿',conclusion:'空气占据空间',feedback:'学生完成探究',returned:'已全部归还',damage:'无'};
+ assert.equal(lab.equipmentLoans,true);
+ const record={teacher:lab.config.teachers[0],date:day,period:'第8节',grade:'四年级',className:'121班',room:lab.config.rooms[0],experimentType:'小组实验',topic:'空气能占据空间吗',materials:'杯、水槽、纸巾',knowledge:'空气占据空间',observations:'纸巾未湿',conclusion:'空气占据空间',feedback:'学生完成探究',equipmentSource:'仪器室',returned:'已全部归还',damage:'无'};
+ assert.equal((await post('/api/records',{...record,equipmentSource:undefined},teacher,true)).status,400);
+ assert.equal((await post('/api/records',{...record,returned:'无需归还'},teacher,true)).status,400);
  for(const experimentType of [undefined,'','其他实验'])assert.equal((await post('/api/records',{...record,experimentType},teacher,true)).status,400);
  assert.equal((await post('/api/records',{...record,room:'操场'},teacher,true)).status,400);
  for(const field of ['observations','feedback'])for(const value of ['',undefined,' \n\t ','字'.repeat(2401)])assert.equal((await post('/api/records',{...record,[field]:value},teacher,true)).status,400);
@@ -54,6 +59,7 @@ try{
  await saveExtra({teacher:lab.config.teachers[3],className:'124班',room:'教室'});
  assert.equal((await post('/api/records',{...record,teacher:lab.config.teachers[4],className:'124班',room:'教室'},admin,true)).status,409,'same class remains unavailable');
  for(const item of extra)assert.equal((await post('/api/records',{id:item.id,version:item.version},admin,true,base,'DELETE')).status,200);
+ extra.length=0;
  assert.equal((await post('/api/records',{...created,feedback:'过期修改'},teacher,true)).status,409);
  assert.equal((await post('/api/records',{...current,feedback:' '},teacher,true)).status,400);
  const adminOwned=await post('/api/records',{...record,date:'2026-01-01'},admin,true);assert.equal(adminOwned.status,200);const protectedRecord=(await adminOwned.json()).record;
@@ -63,6 +69,32 @@ try{
  assert.equal((await post('/api/records',{id:protectedRecord.id,version:protectedRecord.version},teacher,true,base,'DELETE')).status,403);
  for(const type of ['summary','detail','notice','bundle']){const exported=await get('/api/export?type='+type+'&ids='+created.id,teacher);assert.equal(exported.status,200);if(type==='notice')assert.match(exported.headers.get('Content-Type'),/wordprocessingml\.document/);const bytes=new Uint8Array(await exported.arrayBuffer());assert.ok(bytes.length>1000);assert.equal(bytes[0],80);assert.equal(bytes[1],75);}
  const manyNotices=await get('/api/export?type=notice&ids='+created.id+','+protectedRecord.id,teacher);assert.equal(manyNotices.status,200);assert.match(manyNotices.headers.get('Content-Type'),/wordprocessingml\.document/);assert.ok((await manyNotices.arrayBuffer()).byteLength>1000);
+ // Enter a later class first to cover backfilled records and export filters.
+ const continuing=await saveExtra({date:'2026-02-03',className:'122班',returned:'部分未归还'});
+ const first=await saveExtra({date:'2026-02-02',returned:'暂未归还'});
+ const otherTopic=await saveExtra({date:'2026-02-04',topic:'感受空气',returned:'暂未归还'});
+ const selfPrepared=await saveExtra({date:'2026-02-05',equipmentSource:'自己准备',returned:'暂未归还',damage:'旧输入'});
+ assert.equal(selfPrepared.returned,'无需归还');assert.equal(selfPrepared.damage,'无');
+ const close=await saveExtra({date:'2026-02-06',className:'123班'});
+ const newLoan=await saveExtra({date:'2026-02-07',className:'124班'});
+ const otherTeacher=await saveExtra({date:'2026-02-03',period:'第7节',teacher:lab.config.teachers[1],className:'125班'});
+ for(const item of [continuing,selfPrepared,close])assert.equal((await get('/api/export?type=notice&ids='+item.id,teacher)).status,400);
+ const filtered=await get('/api/export?type=notice&from=2026-02-03&to=2026-02-03&className=122班',teacher);
+ assert.equal(filtered.status,400);
+ const loanIds=[first,continuing,otherTopic,selfPrepared,close,newLoan,otherTeacher].map(item=>item.id).join(',');
+ const word=await get('/api/export?type=notice&ids='+loanIds,teacher);assert.equal(word.status,200);
+ const wordBytes=new Uint8Array(await word.arrayBuffer());
+ const xml=strFromU8(unzipSync(wordBytes)['word/document.xml']);
+ assert.equal((xml.match(/科学实验通知单/g)||[]).length,4);
+ for(const date of [first.date,otherTopic.date,newLoan.date])assert.ok(xml.includes(date));
+ for(const ignored of [continuing.className,selfPrepared.date,close.date])assert.ok(!xml.includes(ignored));
+ assert.ok(xml.includes(otherTeacher.className));
+ const noNoticeBundle=await get('/api/export?type=bundle&ids='+selfPrepared.id+','+continuing.id,teacher);
+ assert.equal(noNoticeBundle.status,200);
+ assert.deepEqual(Object.keys(unzipSync(new Uint8Array(await noNoticeBundle.arrayBuffer()))),['实验室使用登记表.xlsx','实验记录单.xlsx']);
+ if(process.env.LAB_QA_NOTICE_PATH)await writeFile(process.env.LAB_QA_NOTICE_PATH,wordBytes);
+ for(const item of extra)assert.equal((await post('/api/records',{id:item.id,version:item.version},admin,true,base,'DELETE')).status,200);
+ console.log('PASS: equipment source, multi-class borrowing, partial return, new loans, full-history export and notice-free bundles.');
  assert.equal((await post('/api/records',{id:created.id,version:current.version},teacher,true,base,'DELETE')).status,200);
  assert.equal((await post('/api/records',{id:gradeThree.id,version:gradeThree.version},admin,true,base,'DELETE')).status,200);
  const sessions=await get('/api/lab',teacher);assert.equal(sessions.status,200);

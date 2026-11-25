@@ -48,5 +48,12 @@ export default function CourseRecords({records,config,onOpen,onRegister}:{record
 }
 
 export function CourseDetail({record:r}:{record:Lesson}){
- return <div className="course-detail"><h3>{r.topic}</h3><dl className="course-meta">{[['上课日期',r.date],['上课节次',r.period],['年级班级',`${r.grade||inferGrade(r.className)||'历史记录'} · ${r.className}`],['上课教师',r.teacher],['实验地点',r.room],['实验类型',r.experimentType||'未标注'],['仪器归还',r.returned]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><dl className="course-content">{[['实验核心知识点',r.knowledge],['使用仪器及器材',r.materials],['实验现象与数据记录',r.observations],['实验结论',r.conclusion],['实验效果与学习反馈',r.feedback],['设备损耗情况',r.damage]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value.trim()||'未填写'}</dd></div>)}</dl></div>;
+ const metadata = [
+  ['上课日期',r.date], ['上课节次',r.period],
+  ['年级班级',`${r.grade||inferGrade(r.className)||'历史记录'} · ${r.className}`],
+  ['上课教师',r.teacher], ['实验地点',r.room], ['实验类型',r.experimentType||'未标注'],
+ ];
+ if(r.equipmentSource!==undefined)metadata.push(['实验器材来源',r.equipmentSource||'待补填']);
+ metadata.push(['仪器归还',r.returned]);
+ return <div className="course-detail"><h3>{r.topic}</h3><dl className="course-meta">{metadata.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><dl className="course-content">{[['实验核心知识点',r.knowledge],['使用仪器及器材',r.materials],['实验现象与数据记录',r.observations],['实验结论',r.conclusion],['实验效果与学习反馈',r.feedback],['设备损耗情况',r.damage]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value.trim()||'未填写'}</dd></div>)}</dl></div>;
 }

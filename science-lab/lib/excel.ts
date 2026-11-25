@@ -79,25 +79,39 @@ export function summaryExcel(records:ExportLesson[],school:string){
  // columns (H, I and K). Reuse the matching centered style for all body cells.
  const prototype=templateRows.match(/<row\b(?=[^>]*\br="4")[\s\S]*?<\/row>/)![0].replace(/(<c\b(?=[^>]*\br="[HIK]4")[^>]*\bs=")11("[^>]*>)/g,(_match,start,end)=>start+'10'+end);
  const widths=[4,8,12,6,7,11,9.5,23,23,10,10,7];
+ const rowHeight=28;
+ const sizes=[10.5,9.5,8.5,7.5,7];
+ const {styles,styleBySize}=summaryTextStyles(sizes.slice(1));
+ const fixedRow=prototype.replace(/\s+(?:ht|customHeight)="[^"]*"/g,'').replace('<row ','<row ht="'+rowHeight+'" customHeight="1" ');
+ const fitText=(value:string,width:number)=>{
+  for(const size of sizes){
+   // Column widths are in default-font digits. Convert to points, including
+   // cell padding, and budget for the font's line spacing.
+   const lines=wrapLines(value,Math.max(1,(width*7-7)*0.75/size));
+   const capacity=Math.floor((rowHeight-2)/(size*1.2));
+   if(lines.length<=capacity||size===sizes.at(-1))return {size,lines,capacity};
+  }
+  throw new Error('缺少登记表字号。');
+ };
  let rows='',rowNumber=4;
  for(const [i,r] of sorted.entries()){
   const values=[String(i+1),r.teacher,r.date,r.period,r.className,r.room,r.experimentType||'未标注',r.topic,r.materials,r.returned,r.damage,''];
-  const lines=values.map((value,j)=>j===2?[value]:wrapLines(value,Math.max(2,widths[j]/2-0.2)));
-  // Excel row heights have a limit. Continue very long cells on additional rows
-  // instead of clipping content; the whole register remains on one worksheet.
-  const chunks=Math.max(1,...lines.map(v=>Math.ceil(v.length/24)));
+  const fits=values.map((value,j)=>fitText(j===0||j===2?'':value,widths[j]));
+  // Preserve exceptional long entries in continuation rows at the same height.
+  const chunks=Math.max(...fits.map(({lines,capacity})=>Math.ceil(lines.length/capacity)));
   for(let part=0;part<chunks;part++){
-   let block='<sheetData>'+prototype+'</sheetData>';
-   let lineCount=1;
+   let block='<sheetData>'+fixedRow+'</sheetData>';
    for(let j=0;j<12;j++){
-    const chunk=lines[j].slice(part*24,(part+1)*24);lineCount=Math.max(lineCount,chunk.length);
     const address=String.fromCharCode(65+j)+'4';
     if(j===0&&part===0)block=numberCell(block,address,i+1);
     else if(j===2&&part===0)block=numberCell(block,address,(Date.parse(r.date+'T00:00:00Z')-Date.UTC(1899,11,30))/86400000);
-    else block=cell(block,address,chunk.join('\n'));
+    else{
+     const {size,lines,capacity}=fits[j];
+     block=cell(block,address,lines.slice(part*capacity,(part+1)*capacity).join('\n'));
+     const style=styleBySize.get(size);
+     if(style!==undefined)block=block.replace(new RegExp('(<c r="'+address+'") s="10"'),'$1 s="'+style+'"');
+    }
    }
-   const height=Math.max(30,lineCount*13+8);
-   block=block.replace(/\bht="[^"]*"/,()=> 'ht="'+height+'"').replace(/\s+customHeight="[^"]*"/,'').replace('<row ','<row customHeight="1" ');
    rows+=block.replace(/<\/?sheetData>/g,'').replace(/\br="([A-L]?)(\d+)"/g,(_m,col)=>'r="'+col+rowNumber+'"');rowNumber++;
   }
  }
@@ -105,7 +119,27 @@ export function summaryExcel(records:ExportLesson[],school:string){
  content=cell(content,'A1',school+'科学实验室使用登记表');
  content=cell(content,'A2','日期范围：'+(sorted.length?sorted[0].date+' 至 '+sorted.at(-1)!.date:'暂无登记')+'    登记课程：'+sorted.length+'堂');
  content=printSheet(content,'L',rowNumber-1,'<pageSetup paperSize="9" fitToWidth="1" fitToHeight="1" orientation="landscape"/>');
- return book(summaryTemplate,[{name:'使用登记',content,printArea:'$A$1:$L$'+(rowNumber-1)}]);
+ return book(summaryTemplate,[{name:'使用登记',content,printArea:'$A$1:$L$'+(rowNumber-1)}],styles);
+}
+function summaryTextStyles(sizes:readonly number[]){
+ let styles=unzip(Buffer.from(summaryTemplate,'base64')).get('xl/styles.xml')!.toString();
+ const styleBySize=new Map<number,number>();
+ let addedFontIds:number[]=[];
+ styles=styles.replace(/<fonts\b[^>]*>([\s\S]*?)<\/fonts>/,(_match,inner:string)=>{
+  const fonts=inner.match(/<font>[\s\S]*?<\/font>/g)!;
+  addedFontIds=sizes.map((_,index)=>fonts.length+index);
+  const added=sizes.map(size=>fonts[1].replace(/val="10\.5"/,'val="'+size+'"')).join('');
+  return '<fonts count="'+(fonts.length+sizes.length)+'">'+inner+added+'</fonts>';
+ });
+ styles=styles.replace(/<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/,(_match,inner:string)=>{
+  const xfs=inner.match(/<xf\b[^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g)!;
+  const added=sizes.map((size,index)=>{
+   styleBySize.set(size,xfs.length+index);
+   return xfs[10].replace(/fontId="1"/,'fontId="'+addedFontIds[index]+'"');
+  }).join('');
+  return '<cellXfs count="'+(xfs.length+sizes.length)+'">'+inner+added+'</cellXfs>';
+ });
+ return {styles,styleBySize};
 }
 export function detailExcel(records:ExportLesson[],school:string){
  const sorted=chronological(records),original=base(detailTemplate);

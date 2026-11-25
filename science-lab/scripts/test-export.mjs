@@ -53,6 +53,11 @@ for(const [anchor,key] of [['B5','knowledge'],['C5','materials'],['D5','observat
 const forty=Array.from({length:40},(_,i)=>({...record,id:'batch-'+i,className:(108+i)+'班',topic:'批量课程'+(i+1)}));
 for(const b of [summaryExcel(forty,'测试学校'),detailExcel(forty,'测试学校')])assert.equal(sheets(b).length,1);
 const full=unzip(summaryExcel([long],'测试学校')).get('xl/worksheets/sheet1.xml').toString();
+const fixedBodyRows=[...full.matchAll(/<row\b[^>]*>/g)].slice(3);
+assert.ok(fixedBodyRows.length>1);
+for(const [row] of fixedBodyRows)assert.match(row,/ht="28" customHeight="1"/);
+assert.match(full,/<c r="I4" s="16"/);
+assert.match(sf.get('xl/styles.xml').toString(),/<sz val="7"/);
 const recoveredMaterials=[...full.matchAll(/<c r="I(\d+)"[^>]*><is><t xml:space="preserve">([\s\S]*?)<\/t>/g)].filter(m=>Number(m[1])>=4).map(m=>decode(m[2])).join('');
 assert.equal(recoveredMaterials.replace(/\n/g,''),long.materials.replace(/\n/g,''));
 assert.deepEqual([...unzip(bundle).keys()],['实验室使用登记表.xlsx','实验记录单.xlsx']);
@@ -67,7 +72,11 @@ for(const text of ['测试学校科学实验通知单','2026-10-27','2026-10-22'
 assert.doesNotMatch(nx,/推算|待核实/);
 assert.doesNotMatch(nx,/\{\{[A-Z0-9]+\}\}/);
 assert.match(nx,/管理员签名/);
-assert.match(nx,/共______组/);
+assert.doesNotMatch(nx,/分组情况|共______组/);
+const historical=unzip(noticeExport([record],'测试学校',{historicalDraft:true})).get('word/document.xml').toString();
+assert.match(historical,/拟接收日期/);
+assert.match(historical,/□ 已备齐/);
+assert.doesNotMatch(historical,/☑ 已备齐/);
 const missingType=unzip(noticeDocx({...record,experimentType:'',materials:''},'测试学校')).get('word/document.xml').toString();
 assert.doesNotMatch(missingType,/原记录未标注|未填写|未提供/);
 assert.match(missingType,/<w:t>实验类型<\/w:t>/);

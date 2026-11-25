@@ -179,7 +179,7 @@ export default function SimpleLab(){
     {equipmentLoans&&<p className="export-note">每次仪器室借用只在首次使用的课程出单。筛选时请纳入该课程。{unclassifiedCount>0&&`当前有 ${unclassifiedCount} 条旧登记待补器材来源，补填为仪器室后会参与出单判断。`}</p>}
     {!selectedRecords.length&&<p className="no-records">当前范围没有登记，请先登记或调整筛选条件。</p>}
     <div className="export-bottom"><p>{selectedNoticeCount?'两份 Excel 和一份合并的实验通知单一起下载。':'当前范围的两份 Excel 一起下载。'}</p><button className="button primary" disabled={!!exporting||!selectedRecords.length} onClick={()=>exportFile('bundle')}><Download size={17}/>{exporting==='bundle'?'正在打包…':'全部材料打包导出'}</button></div>
-   </section><p className="export-note">实验通知单按时间顺序合并在一个 Word 文件中，每张通知单单独成页。接收日期往前数三个工作日，跳过周末和国家法定节假日。分组、器材数量及签名留待填写。单次最多500条。</p>
+   </section><p className="export-note">实验通知单按时间顺序合并在一个 Word 文件中，每张通知单单独成页。接收日期往前数三个工作日，跳过周末和国家法定节假日。器材数量及签名留待填写。单次最多500条。</p>
   </>}
   <footer><span>{config.school} · 科学实验室</span><a href="/signout-with-chatgpt?return_to=%2F" target="_top"><LogOut size={13}/>退出登录</a></footer>
   </>}

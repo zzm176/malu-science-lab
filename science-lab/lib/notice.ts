@@ -81,7 +81,7 @@ function chronological(records: ExportLesson[]) {
     a.teacher.localeCompare(b.teacher, 'zh-CN') || a.id.localeCompare(b.id));
 }
 
-export function noticeExport(records: ExportLesson[], school: string) {
+export function noticeExport(records: ExportLesson[], school: string, { historicalDraft = false } = {}) {
   if (!records.length) throw new Error('没有可导出的实验记录。');
   const files = unzip(Buffer.from(noticeTemplate, 'base64'));
   const template = files.get('word/document.xml')!.toString();
@@ -90,7 +90,11 @@ export function noticeExport(records: ExportLesson[], school: string) {
   const bodyEnd = template.indexOf('</w:body>', sectionStart);
   if (bodyStart < '<w:body>'.length || sectionStart <= bodyStart || bodyEnd < sectionStart) throw new Error('实验通知单模板结构无效。');
   const pageBreak = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
-  const pageTemplate = template.slice(bodyStart, sectionStart);
+  let pageTemplate = template.slice(bodyStart, sectionStart)
+    .replace(/<w:tr\b[^>]*>[\s\S]*?<\/w:tr>/g, row => row.includes('分组情况') ? '' : row);
+  if (historicalDraft) {
+    pageTemplate = pageTemplate.replace('>接收日期<', '>拟接收日期<').replace('☑ 已备齐', '□ 已备齐');
+  }
   const pages = chronological(records).map(record => filledDocument(pageTemplate, record, school));
   files.set('word/document.xml', Buffer.from(template.slice(0, bodyStart) + pages.join(pageBreak) + template.slice(sectionStart)));
   return zip(files);

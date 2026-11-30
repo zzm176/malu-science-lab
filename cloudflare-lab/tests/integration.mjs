@@ -39,7 +39,7 @@ try{
  assert.equal((await post('/api/records',{...record,returned:'无需归还'},teacher,true)).status,400);
  for(const experimentType of [undefined,'','其他实验'])assert.equal((await post('/api/records',{...record,experimentType},teacher,true)).status,400);
  assert.equal((await post('/api/records',{...record,room:'操场'},teacher,true)).status,400);
- for(const field of ['observations','feedback'])for(const value of ['',undefined,' \n\t ','字'.repeat(2401)])assert.equal((await post('/api/records',{...record,[field]:value},teacher,true)).status,400);
+ for(const field of ['observations','feedback','materials','knowledge','conclusion'])for(const value of ['',undefined,' \n\t ','字'.repeat(2401)])assert.equal((await post('/api/records',{...record,[field]:value},teacher,true)).status,400);
  assert.equal((await post('/api/records',{...record,className:'108班'},teacher,true)).status,400);
  assert.equal((await post('/api/records',record,teacher,true,'https://other.invalid')).status,403);
  assert.equal((await post('/api/settings',lab.config,teacher,true)).status,403);

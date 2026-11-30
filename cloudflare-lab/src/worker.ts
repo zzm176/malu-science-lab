@@ -25,7 +25,7 @@ const settingsInput=z.object({school:z.string().trim().min(1).max(60),teachers:z
 const audit=(db:D1Database,id:string,u:User,action:string,snapshot:unknown)=>statement(db,'INSERT INTO audit VALUES(?,?,?,?,?,?)',randomUUID(),id,u.id,action,new Date().toISOString(),JSON.stringify(snapshot));
 async function saveRecord(db:D1Database,u:User,raw:unknown){
  const parsed=recordInput.safeParse(raw);
- if(!parsed.success){const fields:Record<string,string>={observations:'实验现象与数据记录',feedback:'实验效果与学习反馈',experimentType:'实验类型'};const issues=parsed.error.issues.filter(i=>fields[String(i.path[0])]);throw new HttpError(400,issues.length?issues.map(i=>i.code==='too_big'?`${fields[String(i.path[0])]}不能超过2400字。`:`请填写${fields[String(i.path[0])]}。`).join(''):'请完整填写日期、教师、节次、班级和课题，并检查文字长度。');}
+ if(!parsed.success){const fields:Record<string,{label:string;max:number}>={observations:{label:'实验现象与数据记录',max:2400},feedback:{label:'实验效果与学习反馈',max:2400},experimentType:{label:'实验类型',max:0},materials:{label:'使用仪器及器材',max:1800},knowledge:{label:'实验核心知识点',max:1800},conclusion:{label:'实验结论',max:1800}};const issues=parsed.error.issues.filter(i=>fields[String(i.path[0])]);throw new HttpError(400,issues.length?issues.map(i=>{const field=fields[String(i.path[0])];return i.code==='too_big'?`${field.label}不能超过${field.max}字。`:`请填写${field.label}。`;}).join(''):'请完整填写日期、教师、节次、班级和课题，并检查文字长度。');}
  const {id:existingId,version,equipmentSource,...fields}=parsed.data;
  if(!equipmentSource)throw new HttpError(400,'请选择实验器材来源。');
  if(equipmentSource==='仪器室'&&fields.returned==='无需归还')throw new HttpError(400,'请按实际借用情况选择仪器归还状态。');

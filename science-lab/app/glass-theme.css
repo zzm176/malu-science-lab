@@ -67,3 +67,18 @@ input, select, textarea, .lab-select {background-color: #fffffff0; box-shadow: i
     backdrop-filter: none;
   }
 }
+
+/* 必填未填：红色标签、红色边框与行内提示 */
+.field-error {color: #c0392b; font-size: 11px; font-weight: 500; line-height: 1.65; margin-top: 5px;}
+.fields label.has-error > span,
+.fields .teacher-field.has-error .field-label,
+.teacher-field.has-error .field-label,
+.experiment-results > label.has-error > span,
+.teaching-content > label.has-error > span {color: #c0392b;}
+.has-error input, .has-error textarea, .has-error .lab-select, .lab-select.has-error {
+  border-color: #cf5b52 !important;
+  box-shadow: 0 0 0 2px #fbe3df;
+}
+.has-error input:focus, .has-error textarea:focus, .has-error .lab-select:focus,
+.lab-select.has-error[data-state="open"] {box-shadow: 0 0 0 3px #f6cbc5;}
+@media (max-width: 760px) {.field-error {font-size: 10.5px;}}

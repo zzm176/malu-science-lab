@@ -11,8 +11,8 @@ export const lessonFields=z.object({
   period:z.enum(['第1节','第2节','第3节','第4节','第5节','第6节','第7节','第8节']),
   className:z.string().trim().min(1).max(30),room:z.string().trim().min(1).max(60),topic:z.string().trim().min(1).max(120),
   experimentType:z.enum(['演示实验','小组实验','']).default('').refine((v):boolean=>v!=='','请选择实验类型。'),
-  materials:z.string().trim().max(1800),knowledge:z.string().trim().max(1800),observations:z.string().trim().min(1,'请填写实验现象与数据记录。').max(2400),
-  conclusion:z.string().trim().max(1800),feedback:z.string().trim().min(1,'请填写实验效果与学习反馈。').max(2400),
+  materials:z.string().trim().min(1,'请填写使用仪器及器材。').max(1800),knowledge:z.string().trim().min(1,'请填写实验核心知识点。').max(1800),observations:z.string().trim().min(1,'请填写实验现象与数据记录。').max(2400),
+  conclusion:z.string().trim().min(1,'请填写实验结论。').max(1800),feedback:z.string().trim().min(1,'请填写实验效果与学习反馈。').max(2400),
   equipmentSource:z.enum([...equipmentSources,'']).optional(),
   returned:z.enum([...equipmentReturnStatuses,'无需归还']),damage:z.string().trim().min(1).max(800),
 });
